@@ -1,4 +1,5 @@
-# app/utils/helpers.py
+# File: app/utils/helpers.py
+
 import math
 from typing import Optional
 import uuid
@@ -18,7 +19,7 @@ except ImportError:
 
 log = logging.getLogger(__name__)
 
-DEFAULT_SOURCE_COLOR = '#4285F4'
+DEFAULT_SOURCE_COLOR = "#4285F4"
 
 
 def haversine(lat1, lon1, lat2, lon2):
@@ -311,13 +312,15 @@ def get_potential_mac_from_public_key(adv_key_bytes: bytes) -> Optional[str]:
         or None if the key is invalid.
     """
     if not isinstance(adv_key_bytes, bytes) or len(adv_key_bytes) != 28:
-        log.warning(f"Invalid public key bytes provided for MAC calculation (length {len(adv_key_bytes)}).")
+        log.warning(
+            f"Invalid public key bytes provided for MAC calculation (length {len(adv_key_bytes)})."
+        )
         return None
     try:
         # Apply the standard modification to the first byte
         mac_bytes = bytes([adv_key_bytes[0] | 0b11000000]) + adv_key_bytes[1:6]
         # Format as colon-separated hex string
-        return ':'.join(f'{byte:02X}' for byte in mac_bytes)
+        return ":".join(f"{byte:02X}" for byte in mac_bytes)
     except Exception as e:
         log.error(f"Error calculating potential MAC from public key: {e}")
         return None

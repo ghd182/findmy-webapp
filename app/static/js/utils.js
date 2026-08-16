@@ -1,6 +1,22 @@
-// app/static/js/utils.js
+// File: app/static/js/utils.js
 
 window.AppUtils = {
+
+    /**
+     * Maps internal icon names to user-friendly device type names.
+     */
+    DEVICE_TYPE_MAP: {
+        'tag': 'Accessory/Tag',
+        'tag_airtag': 'AirTag',
+        'phone_iphone': 'iPhone',
+        'tablet_mac': 'iPad',
+        'laptop_mac': 'MacBook',
+        'desktop_mac': 'iMac / Mac Pro',
+        'headphones': 'AirPods',
+        'watch': 'Apple Watch',
+        'devices_other': 'Custom Device',
+        'deployed_code': 'Third Party Device'
+    },
 
     /**
      * Basic HTML escaping function.
@@ -45,24 +61,32 @@ window.AppUtils = {
         return `#${Math.round(nr).toString(16).padStart(2, '0')}${Math.round(ng).toString(16).padStart(2, '0')}${Math.round(nb).toString(16).padStart(2, '0')}`;
     },
 
+    // <<< START MODIFIED FUNCTION >>>
     /**
-     * Formats a Date object into a localized string.
+     * Formats a Date object into a localized string using the reliable toLocaleString method.
      * @param {Date} date The Date object.
      * @returns {string} Formatted date/time string or "Invalid date".
      */
     formatTime: function (date) {
         if (!date || !(date instanceof Date) || isNaN(date)) return "Invalid date";
         try {
-            return new Intl.DateTimeFormat(navigator.language || 'en-US', {
-                dateStyle: 'medium',
-                timeStyle: 'short'
-            }).format(date);
-        } catch (e) { // Fallback for very old browsers
+            // Using toLocaleString with explicit options is the most reliable way
+            // to get the browser to use its local timezone for formatting.
+            const options = {
+                year: 'numeric', month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit',
+                hour12: false
+            };
+            // The first argument (locale) can be omitted to use the browser's default locale.
+            return date.toLocaleString(navigator.language || 'en-US', options);
+        } catch (e) { // Fallback for very old environments
+            console.error("Error formatting time with toLocaleString, using fallback.", e);
             const h = date.getHours(); const m = date.getMinutes(); const ampm = h >= 12 ? 'PM' : 'AM';
             const fh = h % 12 || 12; const mo = date.getMonth() + 1; const d = date.getDate(); const y = date.getFullYear();
             return `${mo}/${d}/${y}, ${fh}:${m < 10 ? '0' + m : m} ${ampm}`;
         }
     },
+    // <<< END MODIFIED FUNCTION >>>
 
     /**
      * Formats a Date object into a relative time string (e.g., "5 min ago").
@@ -73,7 +97,7 @@ window.AppUtils = {
         if (!date || !(date instanceof Date) || isNaN(date)) return "Never";
         const now = new Date();
         const deltaSeconds = Math.round((now.getTime() - date.getTime()) / 1000);
-        if (deltaSeconds < 0) return "In the future"; // Handle clock skew
+        if (deltaSeconds < 0) return "Just now"; // Handle clock skew
         if (deltaSeconds < 5) return "Just now";
         if (deltaSeconds < 60) return `${deltaSeconds} sec ago`;
 
@@ -89,6 +113,35 @@ window.AppUtils = {
 
         // If older than a week, return absolute time
         return this.formatTime(date);
+    },
+
+    /**
+     * Formats a Date object or ISO string into a combined string like "Absolute Time (Relative Time)".
+     * @param {Date|string|null} dateOrIso The Date object or ISO string.
+     * @returns {string} The formatted combined string.
+     */
+    formatTimestampCombined: function (dateOrIso) {
+        if (!dateOrIso) return "Never";
+
+        let date;
+        try {
+            // Standardize the ISO string to ensure browsers parse it as UTC consistently.
+            const isoString = (typeof dateOrIso === 'string') ? dateOrIso.replace("Z", "+00:00") : dateOrIso;
+            date = (isoString instanceof Date) ? isoString : new Date(isoString);
+            if (isNaN(date)) throw new Error("Invalid date object");
+        } catch (e) {
+            console.warn("Could not parse date for combined format:", dateOrIso, e);
+            return "Invalid Time";
+        }
+
+        const absoluteStr = this.formatTime(date);
+        const relativeStr = this.formatTimeRelative(date);
+
+        if (absoluteStr === relativeStr) {
+            return absoluteStr;
+        }
+
+        return `${absoluteStr} (${relativeStr})`;
     },
 
     /**
@@ -157,7 +210,7 @@ window.AppUtils = {
         const text_color = '#333333';
 
         // Basic SVG escaping
-        const label_safe = displayLabel.replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>');
+        const label_safe = displayLabel.replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">");
 
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
                     <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${sanitizedColor}" />

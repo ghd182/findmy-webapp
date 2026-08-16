@@ -39,36 +39,13 @@
         })();
     </script>
 
-    <!-- {# --- FONT PRELOADING (for LOCAL fonts) --- #}
-    {# Preload LOCAL Material Symbols font file #}
-    <link rel="preload"
-        href="{{ url_for('static', filename='fonts/kJEhBvYX7BgnkSrUwT8OhrdQw4oELdPIeeII9v6oFsI.woff2') }}" as="font"
-        type="font/woff2" crossorigin="anonymous">
-    {# Preload LOCAL Material Icons font file #}
-    <link rel="preload" href="{{ url_for('static', filename='fonts/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2') }}" as="font"
-        type="font/woff2" crossorigin="anonymous">
-
-    {# --- CSS LOADING (Synchronous for critical CSS) --- #}
-    {# Load Leaflet CSS (from CDN) - Still ok to load sync here #}
-    <link rel="stylesheet" id="leaflet-css" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-
-    {# Load LOCAL Material Symbols CSS - *Load Synchronously* #}
-    <link rel="stylesheet" id="material-symbols-css"
-        href="{{ url_for('static', filename='styles/material-symbols/material-symbols-outlined.css') }}">
-
-    {# Load LOCAL Material Icons CSS - *Load Synchronously* #}
-    <link rel="stylesheet" id="material-icons-css"
-        href="{{ url_for('static', filename='styles/material-icons/material-icons.css') }}">
-
-    {# Load Your Main Stylesheet - Load Synchronously #}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
- -->
-
+    <!-- <<< START MODIFIED SECTION >>> -->
     {# --- FONT PRELOADING (Local Files) --- #}
     <link rel="preload"
-        href="{{ url_for('static', filename='fonts/kJEhBvYX7BgnkSrUwT8OhrdQw4oELdPIeeII9v6oFsI.woff2') }}" as="font"
-        type="font/woff2" crossorigin="anonymous">
-    <link rel="preload" href="{{ url_for('static', filename='fonts/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2') }}" as="font"
+        href="{{ url_for('static', filename='fonts/kJEhBvYX7BgnkSrUwT8OhrdQw4oELdPIeeII9v6oFsI.woff2', v=APP_VERSION) }}"
+        as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload"
+        href="{{ url_for('static', filename='fonts/flUhRq6tzZclQEJ-Vdg-IuiaDsNc.woff2', v=APP_VERSION) }}" as="font"
         type="font/woff2" crossorigin="anonymous">
 
 
@@ -77,14 +54,13 @@
 
     {# Load LOCAL Font CSS Synchronously #}
     <link rel="stylesheet" id="material-symbols-css"
-        href="{{ url_for('static', filename='styles/material-symbols/material-symbols-outlined.css') }}">
+        href="{{ url_for('static', filename='styles/material-symbols/material-symbols-outlined.css', v=APP_VERSION) }}">
     <link rel="stylesheet" id="material-icons-css"
-        href="{{ url_for('static', filename='styles/material-icons/material-icons.css') }}">
+        href="{{ url_for('static', filename='styles/material-icons/material-icons.css', v=APP_VERSION) }}">
 
     {# Load Your Main Stylesheet #}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-
-
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=APP_VERSION) }}">
+    <!-- <<< END MODIFIED SECTION >>> -->
 
 
     {# Inline Critical CSS (Optional, if style.css is very large) #}
@@ -118,24 +94,22 @@
 </head>
 
 <body class="app-loading"> <!-- Start with loading class -->
-
-    <!-- <<< START MODIFIED SECTION >>> -->
     <!-- Splash Screen for initial loading -->
     <div id="splash-screen">
         <img src="{{ url_for('static', filename='icons/icon.svg') }}" alt="Loading Logo" id="splash-icon">
     </div>
 
     <!-- Full Screen Error Overlay -->
-    <div id="full-screen-error-overlay" style="display: none;">
+    <div id="full-screen-error-overlay"
+        style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--m3-sys-color-background, #FFFFFF); color: var(--m3-sys-color-on-background, #000000); z-index: 10000; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; box-sizing: border-box;">
         <div id="full-screen-error-icon" style="font-size: 48px; margin-bottom: 20px;">
             <span class="material-icons" style="font-size: inherit;">error_outline</span>
         </div>
         <div id="full-screen-error-message" style="font-size: 1.2em;">
-            <!-- Error content is inserted here by JS -->
+            <!-- Error title and message will be inserted here by ui.js -->
+            <!-- Example: <h2>Network Error</h2><p>No internet connection.</p><button>Reload</button> -->
         </div>
     </div>
-    <!-- <<< END MODIFIED SECTION >>> -->
-
     <!-- Drawer Overlay & Menu -->
     <div class="drawer-overlay" id="drawer-overlay"></div>
     <aside class="drawer" id="drawer">
@@ -301,6 +275,27 @@
                             <div class="settings-item-description">Icon color</div>
                         </div> <input type="color" id="edit-device-color" value="#000000">
                     </div>
+                    <!-- <<< START MODIFIED SECTION >>> -->
+                    <div class="settings-item">
+                        <div class="settings-item-text">
+                            <div class="settings-item-title">Device Type</div>
+                            <div class="settings-item-description">Select the device type for a default icon</div>
+                        </div>
+                        <select id="edit-device-icon" class="dialog-search-input"
+                            style="width: auto; flex-grow: 1; margin-top: 0;">
+                            <option value="tag">Accessory/Tag (Default)</option>
+                            <option value="tag_airtag">AirTag</option>
+                            <option value="phone_iphone">iPhone</option>
+                            <option value="tablet_mac">iPad</option>
+                            <option value="laptop_mac">MacBook</option>
+                            <option value="desktop_mac">iMac / Mac Pro</option>
+                            <option value="headphones">AirPods</option>
+                            <option value="watch">Apple Watch</option>
+                            <option value="devices_other">Custom Device</option>
+                            <option value="deployed_code">Third Party Device</option>
+                        </select>
+                    </div>
+                    <!-- <<< END MODIFIED SECTION >>> -->
                     <div class="settings-item">
                         <div class="settings-item-text">
                             <div class="settings-item-title">Show on Map</div>
@@ -1066,18 +1061,20 @@
 
     <!-- Scripts -->
     <script id="leaflet-js" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="{{ url_for('static', filename='js/config.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/state.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/utils.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/api.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/map.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/ui.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/notifications.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/scanner.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/config.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/state.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/utils.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/api.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/map.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/ui.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/notifications.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/app.js', v=APP_VERSION) }}" defer></script>
+    <script src="{{ url_for('static', filename='js/scanner.js', v=APP_VERSION) }}" defer></script>
+    <!-- <<< END MODIFIED SECTION >>> -->
+
     <!-- Load Material Color Utilities (Keep as before) -->
     <script type="module">
-        import("{{ url_for('static', filename='libs/material-color/material-color-utilities.esm.js') }}")
+        import("{{ url_for('static', filename='libs/material-color/material-color-utilities.esm.js', v=APP_VERSION) }}")
             .then((module) => {
                 window.M3ColorUtils = module;
                 console.log("Loaded Material Color Utilities locally via module import.");

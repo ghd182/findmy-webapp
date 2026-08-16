@@ -1,4 +1,5 @@
 # File: app/services/notification_service.py
+# Language: Python
 
 import logging
 import time
@@ -250,7 +251,6 @@ class NotificationService:
                 f"User '{user_id}', Device '{device_id}': Failed to save updated state: {e}"
             )
 
-    
     def _check_geofences_for_device(
         self,
         user_id: str,
@@ -425,8 +425,6 @@ class NotificationService:
                 )
         return current_geofence_state, state_changed
 
-    
-
     def _check_low_battery_for_device(
         self,
         user_id: str,
@@ -473,7 +471,7 @@ class NotificationService:
                     body = f"Battery is low ({mapped_battery_level:.0f}%). {loc_info}"
                     tag = f"battery-{device_id}-low-{int(time.time() / 3600)}"
                     data_payload = {
-                        "type": "battery",
+                        "type": "battery_low",  # More specific type
                         "deviceId": device_id,
                         "level": mapped_battery_level,
                         "lat": lat,
@@ -551,6 +549,7 @@ class NotificationService:
             log.error(f"Error generating URL for static path '{static_path}': {e}")
             return f"/static/{static_path}"
 
+    # <<< START MODIFIED FUNCTION >>>
     def _save_notification_to_history(
         self, user_id: str, title: str, body: str, data_payload: Optional[Dict] = None
     ):
@@ -558,10 +557,11 @@ class NotificationService:
             return
         try:
             notification_id = str(uuid.uuid4())
-            timestamp_iso = datetime.now(timezone.utc).isoformat()
+            # Directly use the timezone-aware datetime object
+            timestamp_obj = datetime.now(timezone.utc)
             entry = {
                 "id": notification_id,
-                "timestamp": timestamp_iso,
+                "timestamp": timestamp_obj,  # Pass the object, not a string
                 "title": title,
                 "body": body,
                 "data": data_payload or {},
@@ -575,6 +575,8 @@ class NotificationService:
             log.error(
                 f"Failed to save notification to history for user '{user_id}': {e}"
             )
+
+    # <<< END MODIFIED FUNCTION >>>
 
     def send_user_notifications(
         self,
@@ -716,7 +718,6 @@ class NotificationService:
         if failed_endpoints:
             self._remove_failed_subscriptions(user_id, failed_endpoints)
 
-    
     def send_single_notification(
         self,
         user_id: str,
@@ -820,7 +821,6 @@ class NotificationService:
             data_payload={"type": "welcome"},
             notification_type="welcome",
         )
-
 
     def _remove_failed_subscriptions(self, user_id: str, endpoints: List[str]):
         if not endpoints:

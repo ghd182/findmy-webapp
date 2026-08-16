@@ -1,11 +1,13 @@
 // File: app/static/sw.js
-// Purpose: Service Worker for PWA caching and offline capabilities.
 
-// --- CACHE_NAME and urlsToCache (Keep existing) ---
-const CACHE_NAME = 'findmy-cache-v19'; // Consider incrementing if major SW logic changes
+// <<< START MODIFIED SECTION >>>
+// Change cache name to force re-caching of all assets with the new strategies
+const CACHE_NAME = 'findmy-cache-v22-network-first';
+// <<< END MODIFIED SECTION >>>
+
 const urlsToCache = [
     // Core App Shell (URLs remain the same)
-    '/', // Cache the root app shell
+    '/', // Cache the root app shell (will be handled by NetworkFirst strategy now)
     '/static/css/style.css',
     '/static/js/config.js',
     '/static/js/state.js',
@@ -39,10 +41,6 @@ const urlsToCache = [
     // Material Icons & Symbols CSS (URLs remain the same)
     '/static/styles/material-icons/material-icons.css',
     '/static/styles/material-symbols/material-symbols-outlined.css',
-    // Add specific WOFF2 font files if you want explicit caching (optional, CSS usually triggers load)
-    // e.g., '/static/fonts/material-icons.woff2',
-    // e.g., '/static/fonts/material-symbols-outlined.woff2',
-    // You'll need to list the actual filenames you downloaded
 
     // Material Color Utilities (local fallback)
     '/static/libs/material-color/material-color-utilities.esm.js',
@@ -58,7 +56,9 @@ self.addEventListener('install', event => {
             .then(cache => {
                 console.log(`[SW-${CACHE_NAME}] Caching core assets... (${urlsToCache.length} items)`);
                 const cachePromises = urlsToCache.map(urlToCache => {
-                    return cache.add(new Request(urlToCache, { redirect: 'follow' })).catch(err => {
+                    // When installing, we fetch with cache-busting off to get the baseline assets.
+                    // The version query string will handle updates on subsequent loads.
+                    return cache.add(new Request(urlToCache, { cache: 'reload' })).catch(err => {
                         console.warn(`[SW-${CACHE_NAME}] Failed to cache on install: ${urlToCache}`, err);
                         return null;
                     });
@@ -66,7 +66,8 @@ self.addEventListener('install', event => {
                 return Promise.all(cachePromises);
             })
             .then(() => {
-                console.log(`[SW-${CACHE_NAME}] Core assets caching finished.`);
+                console.log(`[SW-${CACHE_NAME}] Core assets caching finished. Forcing activation...`);
+                return self.skipWaiting(); // Force the new service worker to activate immediately
             })
             .catch(error => {
                 console.error(`[SW-${CACHE_NAME}] Installation failed:`, error);
@@ -123,7 +124,7 @@ self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
     const request = event.request;
 
-    // --- 1. API Calls: Network Only (with Cloudflare Detection) ---
+    // --- 1. API Calls: Network Only (with Cloudflare Detection) - Unchanged ---
     if (url.pathname.startsWith('/api/')) {
         event.respondWith(
             fetch(request).catch(async error => {
@@ -139,118 +140,89 @@ self.addEventListener('fetch', event => {
                     }), { status: 401, headers: { 'Content-Type': 'application/json' } });
                 }
                 console.warn(`[SW API Catch] Other network error for API ${request.method} ${url.pathname}:`, error);
-                // For GET API requests, provide an offline JSON response
                 if (request.method === 'GET') {
                     return new Response(JSON.stringify({ error: 'Offline', message: 'Network connection unavailable.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
                 }
-                // For non-GET API requests, re-throw the error to let the browser handle it (e.g. show its own network error page)
-                // Or, if the app handles errors from API._fetch properly, this might be okay.
-                // However, respondWith *must* be called with a Response.
                 return new Response(JSON.stringify({ error: 'Network Error', message: 'Failed to perform action while offline.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
             })
         );
         return;
     }
 
-    // --- 2. Auth/Action Routes: Bypass SW ---
+    // --- 2. Auth/Action Routes: Bypass SW - Unchanged ---
     const bypassedPaths = [
         '/logout', '/login', '/register', '/manage_apple_creds',
         '/auth/logout', '/auth/login', '/auth/register', '/auth/reauth'
     ];
     if (bypassedPaths.includes(url.pathname)) {
         console.log(`[SW Fetch] Bypassing SW for critical route: ${url.pathname}`);
-        return; // Let browser handle directly
+        return;
     }
 
-    // --- 3. Static Assets: Stale-While-Revalidate ---
+    // --- 3. Static Assets: Cache First (Fastest) ---
+    // These files are versioned, so a new version will have a new URL.
     if (request.method === 'GET' && (url.pathname.startsWith('/static/') || url.pathname === '/favicon.ico' || url.pathname === '/public/manifest.json')) {
         event.respondWith(
-            caches.open(CACHE_NAME).then(async (cache) => {
-                const cachedResponse = await cache.match(request);
-                const networkFetchPromise = fetch(request).then(networkResponse => {
+            caches.match(request).then(cachedResponse => {
+                if (cachedResponse) {
+                    return cachedResponse;
+                }
+                // If not in cache (maybe first load or cache cleared), fetch and cache it
+                return fetch(request).then(networkResponse => {
                     if (networkResponse && networkResponse.ok) {
-                        cache.put(request, networkResponse.clone());
+                        const responseToCache = networkResponse.clone();
+                        caches.open(CACHE_NAME).then(cache => {
+                            cache.put(request, responseToCache);
+                        });
                     }
                     return networkResponse;
-                }).catch(error => {
-                    console.warn(`[SW Static Catch] SWR: Network fetch failed for ${url.pathname}:`, error);
-                    // If network fails for static asset, and we have it in cache, return cached. Otherwise, error.
-                    if (cachedResponse) return cachedResponse;
-                    throw error; // Will be caught by the outer .catch
                 });
-                return cachedResponse || networkFetchPromise;
-            }).catch(error => {
-                console.error(`[SW Static] Final error (cache or network) for ${request.url}:`, error);
-                // Provide a generic 404 for missing static assets if not in cache and network fails
-                return new Response("Static asset not found.", { status: 404, headers: { 'Content-Type': 'text/plain' } });
             })
         );
         return;
     }
 
-    // --- 4. HTML Navigation Requests ---
-    if (request.mode === 'navigate' && request.method === 'GET' && url.origin === self.location.origin) {
-        if (url.pathname === '/') {
-            // Network First for Root App Shell
-            console.log(`[SW Fetch] Network First (Root Shell Nav): ${url.pathname}`);
-            event.respondWith(
-                fetch(request)
-                    .then(response => {
-                        if (response && response.ok && response.type === 'basic') {
-                            const responseToCache = response.clone();
-                            caches.open(CACHE_NAME).then(cache => {
-                                cache.put(new Request('/'), responseToCache);
-                                console.log(`[SW Fetch] Cached root '/' response.`);
-                            });
-                            return response;
-                        }
-                        console.warn(`[SW Fetch] Network First: Bad network response for root shell (${response?.status}). Trying cache...`);
-                        return caches.match(new Request('/'));
-                    })
-                    .catch(async (error) => {
-                        console.warn(`[SW Fetch] Network First: Network failed for root shell. Serving '/' from cache. Error:`, error);
-                        const cachedResponse = await caches.match(new Request('/'));
-                        if (cachedResponse) {
-                            return cachedResponse;
-                        } else {
-                            console.error(`[SW Fetch] Network First: Network failed and root '/' not in cache. Serving fallback HTML.`);
-                            // Provide a very basic fallback HTML response
-                            return new Response(
-                                `<!DOCTYPE html>
-                                 <html>
-                                   <head><title>Offline</title><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-                                   <body style="font-family: sans-serif; text-align: center; padding-top: 50px;">
-                                     <h1>Network Connection Error</h1>
-                                     <p>The app could not be loaded. Please check your internet connection and try again.</p>
-                                     <p><small>Failed to fetch: ${url.pathname}</small></p>
-                                   </body>
-                                 </html>`,
-                                { headers: { 'Content-Type': 'text/html' }, status: 503 }
-                            );
-                        }
-                    })
-            );
-        } else { // Other HTML pages (like /public/shared/*) - Network Only, with fallback
-            console.log(`[SW Fetch] Network Only (Other HTML Nav): ${url.pathname}`);
-            event.respondWith(
-                fetch(request).catch(() => {
-                    // Basic fallback for other HTML pages if network fails
-                    return new Response(
-                        `<!DOCTYPE html><html><head><title>Page Offline</title></head><body><h1>Page Unavailable</h1><p>This page could not be loaded. Please check your connection.</p></body></html>`,
-                        { headers: { 'Content-Type': 'text/html' }, status: 503 }
-                    );
-                })
-            );
-        }
-        return; // Handled navigation
+    // <<< START MODIFIED SECTION: Network First for Main HTML >>>
+    // --- 4. Main HTML and other navigation requests: Network First, Cache Fallback ---
+    if (request.mode === 'navigate' && request.method === 'GET') {
+        event.respondWith(
+            (async () => {
+                try {
+                    // Try the network first
+                    const networkResponse = await fetch(request);
+                    // If successful, update the cache with the new version
+                    const cache = await caches.open(CACHE_NAME);
+                    // For the root '/', we cache it against a request for '/'
+                    // For other pages like /public/shared/xyz, we cache against that specific URL
+                    const requestToCache = (url.pathname === '/') ? new Request('/') : request;
+                    await cache.put(requestToCache, networkResponse.clone());
+                    console.log(`[SW NetworkFirst] Fetched and cached: ${url.pathname}`);
+                    return networkResponse;
+                } catch (error) {
+                    // Network failed, try to serve from cache
+                    console.warn(`[SW NetworkFirst] Network failed for ${url.pathname}. Trying cache. Error:`, error);
+                    const requestToMatch = (url.pathname === '/') ? new Request('/') : request;
+                    const cachedResponse = await caches.match(requestToMatch);
+                    if (cachedResponse) {
+                        console.log(`[SW NetworkFirst] Serving from cache: ${url.pathname}`);
+                        return cachedResponse;
+                    }
+                    // If not in cache either, show an offline fallback page
+                    // This can be a pre-cached offline.html or a simple response
+                    console.error(`[SW NetworkFirst] Network failed and ${url.pathname} not in cache.`);
+                    return new Response("<h1>Offline</h1><p>You are currently offline and this page hasn't been cached.</p>", {
+                        headers: { 'Content-Type': 'text/html' }
+                    });
+                }
+            })()
+        );
+        return;
     }
+    // <<< END MODIFIED SECTION >>>
 
-    // --- 5. Default: Let the browser handle ---
-    // console.log(`[SW Fetch] Default browser handling: ${url.pathname}`);
-    // For any other requests not handled, don't call event.respondWith to let browser handle normally.
 });
 
-// --- Push Event Listener (Keep existing) ---
+// --- Push & NotificationClick Listeners (Unchanged) ---
 self.addEventListener('push', event => {
     console.log('[SW] Push Received.');
     let payload = {};
@@ -273,7 +245,6 @@ self.addEventListener('push', event => {
     event.waitUntil(notificationPromise);
 });
 
-// --- Notification Click Listener (Keep existing) ---
 self.addEventListener('notificationclick', event => {
     const clickedNotification = event.notification;
     const notificationData = clickedNotification.data;
@@ -287,7 +258,7 @@ self.addEventListener('notificationclick', event => {
     event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => { let focusedClient = null; for (const client of clientList) { if (new URL(client.url).pathname === '/' && 'focus' in client) { focusedClient = client; break; } } if (focusedClient) { return focusedClient.focus().then(() => { if (focusMessage) focusedClient.postMessage(focusMessage); }).catch(focusErr => { console.error('[SW Click] Error focusing client:', focusErr); if (clients.openWindow) { console.log('[SW Click] Focusing failed. Opening new window:', urlToOpen); return clients.openWindow(urlToOpen); } }); } else { if (clients.openWindow) { console.log('[SW Click] No matching client found. Opening new window:', urlToOpen); return clients.openWindow(urlToOpen); } else { console.warn('[SW Click] clients.openWindow() is not supported.'); } } }).catch(err => { console.error('[SW Click] Error handling notification click:', err); }));
 });
 
-// --- Message Listener for SKIP_WAITING (Keep existing) ---
+// --- Message Listener for SKIP_WAITING (Unchanged) ---
 self.addEventListener('message', (event) => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
         console.log(`[SW-${CACHE_NAME}] Received SKIP_WAITING message. Activating new worker...`);

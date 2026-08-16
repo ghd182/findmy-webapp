@@ -248,6 +248,14 @@ window.AppUI = {
         }
     },
 
+    hideSplashScreen: function () {
+        const splashScreen = document.getElementById('splash-screen');
+        if (splashScreen) {
+            splashScreen.classList.add('hidden');
+            console.log("[UI] Splash screen hidden.");
+        }
+    },
+
     // --- NEW: Function to show update prompt ---
     showUpdateAvailablePrompt: function (sourceWorker) {
         console.log("[UI] Showing update available prompt.");
@@ -884,20 +892,6 @@ window.AppUI = {
         }
     }, // End handleEditShareSubmit
 
-    // <<< START ADDED FUNCTION >>>
-    hideSplashScreen: function () {
-        const splashScreen = document.getElementById('splash-screen');
-        if (splashScreen) {
-            splashScreen.classList.add('hidden');
-            console.log("[UI] Splash screen hidden.");
-            // Optional: remove from DOM after transition for performance
-            // setTimeout(() => {
-            //     splashScreen.remove();
-            // }, 500); // Should match transition duration
-        }
-    },
-    // <<< END ADDED FUNCTION >>>
-
 
     // --- NEW: Trigger Test Notification ---
     triggerTestNotification: async function (deviceId, type) {
@@ -948,9 +942,7 @@ window.AppUI = {
 
                     if (!item.is_read) { itemElement.classList.add('unread'); hasUnread = true; }
 
-                    let icon = 'notifications'; // Default icon
-
-                    // --- Icon Determination Logic (Keep this) ---
+                    let icon = 'notifications';
                     if (notificationType === 'geofence') {
                         const eventType = item.data?.eventType;
                         if (eventType === 'entry') { icon = 'input_circle'; }
@@ -958,18 +950,17 @@ window.AppUI = {
                         else { icon = 'location_searching'; }
                     } else {
                         switch (notificationType) {
-                            case 'battery': icon = 'battery_alert'; break;
+                            case 'battery_low': icon = 'battery_alert'; break;
                             case 'welcome': icon = 'celebration'; break;
                             case 'test': icon = 'labs'; break;
                             default: icon = 'notifications';
                         }
                     }
-                    // --- --------------------------------- ---
 
                     const timestampISO = item.timestamp || '';
-                    const displayTimestamp = item.timestamp_formatted || (timestampISO ? AppUtils.formatTime(new Date(timestampISO)) : 'Unknown time');
+                    // Use the combined formatter for consistent display
+                    const displayTimestamp = AppUtils.formatTimestampCombined(timestampISO);
 
-                    // --- START: Use material-symbols-outlined ---
                     itemElement.innerHTML = `
                         <div class="notification-icon">
                             <span class="material-symbols-outlined">${icon}</span>
@@ -977,7 +968,7 @@ window.AppUI = {
                         <div class="notification-content">
                             <div class="notification-title">${item.title || 'Notification'}</div>
                             <div class="notification-body">${item.body || '(No body)'}</div>
-                            <div class="notification-timestamp" data-timestamp="${timestampISO}">${displayTimestamp}</div>
+                            <div class="notification-timestamp relative-time" data-timestamp="${timestampISO}" title="${timestampISO}">${displayTimestamp}</div>
                         </div>
                         <div class="notification-actions">
                             <button class="mark-read-unread-button" title="${item.is_read ? 'Mark as Unread' : 'Mark as Read'}" data-id="${item.id}" data-current-status="${item.is_read}">
@@ -988,9 +979,6 @@ window.AppUI = {
                             </button>
                         </div>
                     `;
-                    // --- END: Use material-symbols-outlined ---
-
-                    // Attach listeners
                     itemElement.querySelector('.mark-read-unread-button').addEventListener('click', (e) => { e.stopPropagation(); this.handleMarkNotificationReadUnread(item.id, !item.is_read); });
                     itemElement.querySelector('.delete-notification-button').addEventListener('click', (e) => { e.stopPropagation(); this.handleDeleteNotification(item.id, item.title); });
                     listContainer.appendChild(itemElement);
@@ -1342,36 +1330,18 @@ window.AppUI = {
     },
 
 
-    // <<< START MODIFIED FUNCTION >>>
     updateRelativeTimes: function () {
         const timeElements = document.querySelectorAll('.relative-time[data-timestamp]');
-        if (!timeElements || timeElements.length === 0) return;
-
+        if (timeElements.length === 0) return;
         timeElements.forEach(el => {
             const timestampISO = el.dataset.timestamp;
-            if (!timestampISO) {
-                if (el.textContent !== 'Never') el.textContent = 'Never';
-                return;
-            }
-
+            if (!timestampISO) return;
             try {
                 const date = new Date(timestampISO);
-                if (!isNaN(date)) {
-                    // Re-calculate both absolute and relative time every update to ensure correctness.
-                    const relativeStr = AppUtils.formatTimeRelative(date);
-                    const absoluteStr = AppUtils.formatTime(date);
-
-                    const newTextContent = `${absoluteStr} (${relativeStr})`;
-
-                    // Always update the title attribute with the full ISO string for debugging/hover
-                    el.title = timestampISO;
-
-                    // Only update the DOM if the text has actually changed.
-                    if (el.textContent !== newTextContent) {
-                        el.textContent = newTextContent;
-                    }
-                } else {
-                    if (el.textContent !== 'Invalid Time') el.textContent = 'Invalid Time';
+                if (isNaN(date)) { if (el.textContent !== 'Invalid Time') el.textContent = 'Invalid Time'; return; };
+                const newCombinedText = AppUtils.formatTimestampCombined(date);
+                if (el.innerHTML !== newCombinedText) {
+                    el.innerHTML = newCombinedText;
                 }
             } catch (e) {
                 console.warn("Error parsing timestamp for relative update:", timestampISO, e);
@@ -1379,7 +1349,9 @@ window.AppUI = {
             }
         });
     },
-    // <<< END MODIFIED FUNCTION >>>
+
+
+
 
 
     scrollToSection: function (sectionId) {
@@ -1413,7 +1385,6 @@ window.AppUI = {
         const noDevicesMessage = document.getElementById('no-devices-message');
         const errorMessageElement = document.getElementById('devices-error-message');
 
-        console.log(`[RenderDevicesList] Called. Received ${Array.isArray(devices) ? devices.length : 'INVALID'} devices. List Element: ${listElement ? 'Found' : 'Missing'}, Container: ${listContainer ? 'Found' : 'Missing'}`);
         if (!listElement || !listContainer || !loadingIndicator || !noDevicesMessage || !errorMessageElement) {
             console.error("[RenderDevicesList] Critical UI elements missing. Aborting render.");
             return;
@@ -1422,7 +1393,7 @@ window.AppUI = {
         // Clear previous state (keep this)
         loadingIndicator.style.display = 'none';
         errorMessageElement.style.display = 'none';
-        listElement.innerHTML = ''; // Clear previous items
+        listElement.innerHTML = '';
 
 
         // --- START: Simplified Visibility Logic ---
@@ -1449,46 +1420,79 @@ window.AppUI = {
                 deviceElement.classList.add('shared-device');
                 deviceElement.setAttribute('tabindex', '0');
                 deviceElement.setAttribute('role', 'button');
-                const locationStatusText = (displayInfo.lat != null && displayInfo.lng != null) ? displayInfo.status : "Location Unknown";
-                deviceElement.setAttribute('aria-label', `Device: ${displayInfo.name}, Status: ${locationStatusText}`);
                 deviceElement.dataset.deviceId = device.id;
-                let batteryIcon = 'battery_unknown'; let batteryClass = ''; let batteryTooltip = '';
-                if (displayInfo.batteryLevel != null) { const level = displayInfo.batteryLevel; batteryTooltip = `${level.toFixed(0)}%`; if (level > 95) batteryIcon = 'battery_full'; else if (level > 80) batteryIcon = 'battery_6_bar'; else if (level > 60) batteryIcon = 'battery_5_bar'; else if (level > 40) batteryIcon = 'battery_4_bar'; else if (level > 25) batteryIcon = 'battery_3_bar'; else if (level >= AppConfig.LOW_BATTERY_THRESHOLD) batteryIcon = 'battery_alert'; else { batteryIcon = 'battery_0_bar'; batteryClass = 'error'; } }
-                else if (displayInfo.batteryStatus !== 'Unknown') { batteryTooltip = displayInfo.batteryStatus; if (displayInfo.batteryStatus === 'Low' || displayInfo.batteryStatus === 'Very Low') { batteryIcon = 'battery_alert'; batteryClass = 'error'; } }
-                const batteryIndicator = batteryTooltip ? `<span class="material-symbols-outlined ${batteryClass}" style="font-size: 18px; vertical-align: middle; font-variation-settings: 'FILL' 1;" title="${batteryTooltip}">${batteryIcon}</span>` : '';
-                const iconHtml = displayInfo.svg_icon || `<div class="device-icon-fallback">?</div>`;
-                const isCurrentlyVisible = displayInfo.isVisible;
-                const visibilityToggleHtml = `<label class="toggle-switch device-visibility-toggle" style="margin-left: 16px;" title="Show/Hide on Map"><input type="checkbox" data-device-id="${device.id}" ${isCurrentlyVisible ? 'checked' : ''}><span class="toggle-slider"></span></label>`;
-                let displayStatus = displayInfo.status || 'Unknown Status'; if (displayInfo.lat == null && displayInfo.lng == null && displayInfo.status === 'Location Unknown') { displayStatus = 'Awaiting first location...'; } else { displayStatus = displayStatus.replace(/ - Batt:.*$/, ''); }
-                const shareIndicatorHtml = device.is_shared ? `<span class="material-icons share-indicator" title="Shared" style="font-size: 16px; vertical-align: middle; margin-left: 4px; opacity: 0.7; color: var(--m3-sys-color-secondary);">share</span>` : '';
+                deviceElement.setAttribute('aria-label', `Device: ${displayInfo.name}`);
 
-                // <<< START MODIFIED TIMESTAMP LOGIC >>>
-                const timestampISO = device.rawLocation?.timestamp || '';
-                let timeDisplayHtml = 'Never';
-                if (timestampISO) {
-                    try {
-                        const date = new Date(timestampISO);
-                        const relativeTimeStr = AppUtils.formatTimeRelative(date);
-                        const absoluteTimeStr = AppUtils.formatTime(date); // Get absolute time string
-                        // Combine them and add the full ISO string as a tooltip
-                        timeDisplayHtml = `<span class="relative-time" data-timestamp="${timestampISO}" title="${timestampISO}">${absoluteTimeStr} (${relativeTimeStr})</span>`;
-                    } catch (e) {
-                        timeDisplayHtml = 'Invalid Time';
+                const locationTimestampISO = device.rawLocation?.timestamp || '';
+                const localTimestampISO = displayInfo.last_seen_local || '';
+
+                const locationCombinedTime = locationTimestampISO ? AppUtils.formatTimestampCombined(locationTimestampISO) : "Location Unknown";
+                const nearbyCombinedTime = localTimestampISO ? AppUtils.formatTimestampCombined(localTimestampISO) : "";
+
+                let batteryIcon = 'battery_unknown';
+                let batteryClass = '';
+                let batteryTooltip = 'Battery: Unknown';
+                if (displayInfo.batteryLevel != null) {
+                    const level = displayInfo.batteryLevel;
+                    batteryTooltip = `Battery: ${level.toFixed(0)}%`;
+                    if (level > 95) batteryIcon = 'battery_full';
+                    else if (level > 80) batteryIcon = 'battery_6_bar';
+                    else if (level > 60) batteryIcon = 'battery_5_bar';
+                    else if (level > 40) batteryIcon = 'battery_4_bar';
+                    else if (level > 25) batteryIcon = 'battery_3_bar';
+                    else if (level >= AppConfig.LOW_BATTERY_THRESHOLD) batteryIcon = 'battery_alert';
+                    else { batteryIcon = 'battery_0_bar'; batteryClass = 'error'; }
+                } else if (displayInfo.batteryStatus && displayInfo.batteryStatus !== 'Unknown') {
+                    batteryTooltip = `Battery: ${displayInfo.batteryStatus}`;
+                    if (displayInfo.batteryStatus === 'Low' || displayInfo.batteryStatus === 'Very Low') {
+                        batteryIcon = 'battery_alert';
+                        batteryClass = 'error';
                     }
                 }
-                const addressTitle = displayInfo.address || '';
+                const finalBatteryIndicator = `<span class="material-icons ${batteryClass}" style="font-size: 16px; vertical-align: middle; font-variation-settings: 'FILL' 1;" title="${batteryTooltip}">${batteryIcon}</span>`;
+
+                const finalShareIndicator = device.is_shared ? `<span class="material-icons share-indicator" title="Shared">share</span>` : '';
+                const isCurrentlyVisible = displayInfo.isVisible;
+                const finalVisibilityToggle = `<label class="toggle-switch device-visibility-toggle" title="Show/Hide on Map"><input type="checkbox" data-device-id="${device.id}" ${isCurrentlyVisible ? 'checked' : ''}><span class="toggle-slider"></span></label>`;
+                const finalIconHtml = displayInfo.svg_icon || `<div class="device-icon-fallback">?</div>`;
+
+                // <<< START MODIFIED SECTION >>>
+                const iconStyle = `width: 20px; font-size: 16px; text-align: center; margin-right: 8px; flex-shrink: 0;`;
+
+                const statusLineHtml = `
+                    <div class="device-status" style="display: flex; align-items: center; font-size: var(--body-small-size); opacity: 0.7;" title="${displayInfo.address || 'Last reported FindMy network time'}">
+                        <span class="material-symbols-outlined" style="${iconStyle}" title="Find My Network">public</span>
+                        <span class="relative-time" data-timestamp="${locationTimestampISO}">${locationCombinedTime}</span>
+                    </div>`;
+
+                const nearbyLineHtml = nearbyCombinedTime ? `
+                    <div class="device-status" style="display: flex; align-items: center; font-size: var(--body-small-size); opacity: 0.7;">
+                       <span class="material-symbols-outlined" style="${iconStyle}" title="Nearby Detection (Android Scanner)">radar</span>
+                       <span class="relative-time" data-timestamp="${localTimestampISO}" title="Nearby Scan Time">${nearbyCombinedTime}</span>
+                    </div>` : '';
+
+                const deviceType = AppUtils.DEVICE_TYPE_MAP[displayInfo.icon] || displayInfo.model || 'Accessory/Tag';
+                const modelHtml = `
+                    <div class="device-status" style="display: flex; align-items: center; font-size: var(--body-small-size); opacity: 0.7;">
+                        <span class="material-symbols-outlined" style="${iconStyle}" title="Device Type">devices_other</span>
+                        <span>${AppUtils.escapeHtml(deviceType)}</span>
+                    </div>`;
+
                 deviceElement.innerHTML = `
-                   <div class="device-icon">${iconHtml}</div>
+                   <div class="device-icon">${finalIconHtml}</div>
                    <div class="device-info">
-                       <div class="device-name">${displayInfo.name}</div>
-                       <div class="device-status" title="${addressTitle}">
-                           ${timeDisplayHtml} ${batteryIndicator} ${shareIndicatorHtml}
+                       <div class="device-name">
+                            ${AppUtils.escapeHtml(displayInfo.name)}
+                            ${finalBatteryIndicator}
+                            ${finalShareIndicator}
                        </div>
-                       <div class="device-status" style="font-size: var(--body-small-size); opacity: 0.7;">${displayInfo.model || 'Accessory/Tag'}</div>
+                       ${modelHtml}
+                       ${statusLineHtml}
+                       ${nearbyLineHtml}
                    </div>
-                   ${visibilityToggleHtml}
-                   <span class="material-icons device-menu" data-device-index="${index}" tabindex="0" role="button" aria-label="Device options for ${displayInfo.name}">more_vert</span>`;
-                // <<< END MODIFIED TIMESTAMP LOGIC >>>
+                   ${finalVisibilityToggle}
+                   <span class="material-icons device-menu" data-device-index="${index}" tabindex="0" role="button" aria-label="Device options for ${AppUtils.escapeHtml(displayInfo.name)}">more_vert</span>`;
+                // <<< END MODIFIED SECTION >>>
 
                 listElement.appendChild(deviceElement);
                 itemsRendered++;
@@ -1497,12 +1501,8 @@ window.AppUI = {
             }
         });
 
-        // --- REMOVE the delayed check and forced style ---
-        // --- END Simplified Visibility Logic ---
-
-        console.log(`[RenderDevicesList] Finished rendering. ${itemsRendered} items added.`);
-        this.updateRelativeTimes(); // Update relative times after rendering
-    }, // End renderDevicesList
+        this.updateRelativeTimes();
+    },
 
     renderDevicePageSharesList: function () {
         const listContainer = document.getElementById('devices-page-active-shares-list');
@@ -1893,9 +1893,22 @@ window.AppUI = {
 
     // --- Action Handlers ---
     handleDeviceVisibilityToggle: function (checkbox) {
-        const id = checkbox.dataset.deviceId; const isVisible = checkbox.checked; console.log(`[UI] Visibility toggle changed for ${id}: ${isVisible}`);
-        AppState.setDeviceVisibility(id, isVisible); this.saveDeviceVisibilityWithDebounce();
-        if (document.getElementById('index-page').style.display !== 'none') { AppMap.updateMapView(); }
+        const id = checkbox.dataset.deviceId;
+        const isVisible = checkbox.checked;
+        console.log(`[UI] Visibility toggle changed for ${id}: ${isVisible}`);
+
+        // Update the state in memory immediately
+        AppState.setDeviceVisibility(id, isVisible);
+
+        // Call the debouncer to save to localStorage after a delay
+        this.saveDeviceVisibilityWithDebounce();
+
+        // Update the map view if it's the current page
+        if (document.getElementById('index-page').style.display !== 'none' && window.AppMap) {
+            AppMap.updateMapView();
+        }
+
+        // Sync with the edit dialog if it's open for the same device
         const editDialogToggle = document.getElementById('edit-device-visibility');
         const editDialogOverlay = document.getElementById('edit-device-dialog-overlay');
         if (editDialogOverlay?.classList.contains('show') && document.getElementById('edit-device-id')?.value === id) {
@@ -1905,7 +1918,15 @@ window.AppUI = {
 
     _saveVisibilityDebounced: null,
     saveDeviceVisibilityWithDebounce: function () {
-        if (!this._saveVisibilityDebounced) { this._saveVisibilityDebounced = AppUtils.debounce(() => { AppState.saveDeviceVisibilityState(); console.log("[UI] Debounced: Saved device visibility state."); }, AppConfig.SAVE_VISIBILITY_DEBOUNCE); }
+        // Initialize the debounced function only once
+        if (!this._saveVisibilityDebounced) {
+            console.log("[UI] Initializing debounced save function for visibility.");
+            this._saveVisibilityDebounced = AppUtils.debounce(() => {
+                AppState.saveDeviceVisibilityState();
+                console.log("[UI] Debounced: Saved device visibility state to localStorage.");
+            }, AppConfig.SAVE_VISIBILITY_DEBOUNCE);
+        }
+        // Call the debounced function
         this._saveVisibilityDebounced();
     },
 
@@ -2138,9 +2159,20 @@ window.AppUI = {
 
     openEditDeviceDialog: function (deviceId) {
         const device = AppState.getDeviceDisplayInfo(deviceId); if (!device) { this.showErrorDialog("Error", "Device data not found."); return; }
-        document.getElementById('edit-device-id').value = deviceId; document.getElementById('edit-device-name').value = device.name === deviceId ? '' : device.name;
-        document.getElementById('edit-device-name').placeholder = device.name; document.getElementById('edit-device-label').value = device.label === '❓' ? '' : device.label;
-        document.getElementById('edit-device-color').value = device.color || AppUtils.getDefaultColorForId(deviceId); document.getElementById('edit-device-dialog-title').textContent = `Edit "${device.name}"`;
+        document.getElementById('edit-device-id').value = deviceId;
+        document.getElementById('edit-device-name').value = device.name === deviceId ? '' : device.name;
+        document.getElementById('edit-device-name').placeholder = device.name;
+        document.getElementById('edit-device-label').value = device.label === '❓' ? '' : device.label;
+        document.getElementById('edit-device-color').value = device.color || AppUtils.getDefaultColorForId(deviceId);
+
+        // <<< START MODIFIED SECTION >>>
+        const iconSelect = document.getElementById('edit-device-icon');
+        if (iconSelect) {
+            iconSelect.value = device.icon || 'tag'; // Set select to current value
+        }
+        // <<< END MODIFIED SECTION >>>
+
+        document.getElementById('edit-device-dialog-title').textContent = `Edit "${device.name}"`;
         const visibilityToggle = document.getElementById('edit-device-visibility'); const newVisibilityToggle = visibilityToggle.cloneNode(true); newVisibilityToggle.checked = device.isVisible;
         newVisibilityToggle.addEventListener('change', (e) => { const currentId = document.getElementById('edit-device-id').value; AppState.setDeviceVisibility(currentId, e.target.checked); this.saveDeviceVisibilityWithDebounce(); if (document.getElementById('index-page').style.display !== 'none') { AppMap.updateMapView(); } const listToggle = document.querySelector(`.device-visibility-toggle input[data-device-id="${currentId}"]`); if (listToggle) listToggle.checked = e.target.checked; });
         visibilityToggle.parentNode.replaceChild(newVisibilityToggle, visibilityToggle);

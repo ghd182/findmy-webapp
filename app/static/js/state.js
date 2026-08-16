@@ -1,6 +1,3 @@
-// app/static/js/state.js
-
-// Simple state management object attached to window for now
 window.AppState = {
     map: null,
     locationMarker: null,
@@ -57,6 +54,23 @@ window.AppState = {
             console.log(`[State Init] historyTimeFilterHours not found in localStorage. Using default: ${defaultHours}`);
             this.historyTimeFilterHours = defaultHours;
         }
+
+        // <<< START MODIFIED SECTION >>>
+        // Load Device Visibility
+        try {
+            const storedVisibility = localStorage.getItem('deviceVisibility');
+            if (storedVisibility) {
+                this.deviceVisibility = JSON.parse(storedVisibility);
+                console.log("[State Init] Loaded deviceVisibility from localStorage:", this.deviceVisibility);
+            } else {
+                this.deviceVisibility = {}; // Default to empty object if nothing stored
+                console.log("[State Init] No deviceVisibility in localStorage. Initializing empty.");
+            }
+        } catch (e) {
+            console.error("[State Init] Failed to parse deviceVisibility from localStorage:", e);
+            this.deviceVisibility = {}; // Reset on error
+        }
+        // <<< END MODIFIED SECTION >>>
 
 
         // --- FIX: Load and Clean lastActivePageId ---
@@ -138,7 +152,7 @@ window.AppState = {
     },
     setDeviceVisibility: function (deviceId, isVisible) {
         this.deviceVisibility[deviceId] = !!isVisible;
-        // Debounced save moved to ui.js
+        // The actual saving is debounced and called from the UI handler
     },
 
     getDeviceDisplayInfo: function (deviceId) {
@@ -162,7 +176,8 @@ window.AppState = {
                 reports: [],
                 model: 'Unknown', status: 'Unknown',
                 batteryLevel: null, batteryStatus: 'Unknown', locationTimestamp: null, address: 'Unknown',
-                last_seen_local: null 
+                last_seen_local: null,
+                icon: 'tag' // Add default icon
             };
         }
 
@@ -187,9 +202,10 @@ window.AppState = {
             batteryStatus: deviceApiData.batteryStatus || 'Unknown',
             locationTimestamp: deviceApiData.locationTimestamp,
             address: deviceApiData.address || 'Unknown',
-            last_seen_local: deviceApiData.last_seen_local || null 
+            last_seen_local: deviceApiData.last_seen_local || null,
+            icon: deviceApiData.icon || 'tag' // Add icon property
         };
-        
+
     },
 
     // --- START: New Share Methods ---
@@ -245,9 +261,11 @@ window.AppState = {
         }
     },
 
+    // <<< START MODIFIED FUNCTION >>>
     saveDeviceVisibilityState: function () {
         this._saveToLocalStorage('deviceVisibility', this.deviceVisibility);
     },
+    // <<< END MODIFIED FUNCTION >>>
 
     saveLocationHistory: function () {
         this._saveToLocalStorage('locationHistory', this.locationHistory);

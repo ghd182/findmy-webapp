@@ -1,5 +1,4 @@
 # File: app/config.py
-# (Full file content with USER_APPLE_CREDS_FILENAME added back)
 
 import os
 import logging
@@ -150,11 +149,18 @@ class Config:
         if s.strip()
     ]
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
-    APP_VERSION = "2.4.0-native-scanner-backend"  # Update version
+    APP_VERSION = "2.4.2-geofence-notify-fix"  # Update version
     SCHEDULER_API_ENABLED = True
 
+    # <<< START MODIFICATION >>>
+    # Appends a query string like ?v=2.4.1 to static files to force browsers to reload them.
+    SEND_FILE_MAX_AGE_DEFAULT = 0  # Set to 0 to disable browser caching of static files
+    # <<< END MODIFICATION >>>
+
     # --- Native Scanner Configuration ---
-    NATIVE_SCAN_INTERVAL_SECONDS = int(os.getenv("NATIVE_SCAN_INTERVAL_SECONDS", 300)) # Default 5 minutes
+    NATIVE_SCAN_INTERVAL_SECONDS = int(
+        os.getenv("NATIVE_SCAN_INTERVAL_SECONDS", 300)
+    )  # Default 5 minutes
 
     # --- Notification Icons/Badges ---
     DEFAULT_NOTIFICATION_ICON_PATH = os.getenv(
@@ -191,7 +197,7 @@ class Config:
 
     # --- File Locks (Only for cache) ---
     FILE_LOCKS = {
-        USER_CACHE_FILENAME: None, # Keep only cache lock
+        USER_CACHE_FILENAME: None,  # Keep only cache lock
     }
 
 
@@ -266,10 +272,11 @@ config = get_config()
 if config.FILE_LOCKS.get(config.USER_CACHE_FILENAME) is None:
     log.info("Initializing file locks (primarily for cache)...")
     import threading
-    for key in config.FILE_LOCKS: # Iterate through the configured locks
-        if config.FILE_LOCKS[key] is None: # Check if already initialized
-             config.FILE_LOCKS[key] = threading.Lock()
-             log.debug(f"Initialized lock for '{key}'")
+
+    for key in config.FILE_LOCKS:  # Iterate through the configured locks
+        if config.FILE_LOCKS[key] is None:  # Check if already initialized
+            config.FILE_LOCKS[key] = threading.Lock()
+            log.debug(f"Initialized lock for '{key}'")
     log.info("File locks initialization complete.")
 else:
-     log.debug("File locks appear to be already initialized.")
+    log.debug("File locks appear to be already initialized.")

@@ -748,14 +748,22 @@ class UserDataService:
                             if isinstance(link_info, dict) and "id" in link_info:
                                 gf_id = link_info.get("id")
                                 if gf_id in all_user_geofences_ids:
-                                    # --- CORRECTED KEY ACCESS ---
+                                    # The API sends 'notify_entry'/'notify_exit'; the
+                                    # load and export paths emit the 'notify_on_*'
+                                    # spelling. Accept either, so a config export can
+                                    # be re-imported without silently clearing these.
                                     entry_flag_bool = bool(
-                                        link_info.get("notify_entry", False)
-                                    )  # Use 'notify_entry'
+                                        link_info.get(
+                                            "notify_entry",
+                                            link_info.get("notify_on_entry", False),
+                                        )
+                                    )
                                     exit_flag_bool = bool(
-                                        link_info.get("notify_exit", False)
-                                    )  # Use 'notify_exit'
-                                    # --- -------------------- ---
+                                        link_info.get(
+                                            "notify_exit",
+                                            link_info.get("notify_on_exit", False),
+                                        )
+                                    )
 
                                     log.debug(
                                         f"SAVE_LINKS User:{user_id} Dev:{device_id} GF:{gf_id} | "

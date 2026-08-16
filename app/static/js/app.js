@@ -675,14 +675,12 @@ window.AppActions = {
             AppUI.renderGlobalGeofences();
             AppUI.renderDeviceGeofenceLinks();
             AppUI.renderDevicePageSharesList(); // <<< RENDER SHARES on Devices page
-            // <<< START MODIFICATION: Remove redundant call >>>
-            // AppUI.renderActiveSharesList();     // <<< This is called when navigating to settings, remove from initial load
-            // <<< END MODIFICATION >>>
+            AppUI.renderActiveSharesList();     // <<< Also render on Settings page
 
             // Update map AFTER state is set
             if (window.AppMap && AppState.mapReady) {
                 AppMap.redrawGeofenceLayer();
-                // AppMap.updateMapView(); // Ensure map reflects device visibility etc.
+                AppMap.updateMapView(); // Ensure map reflects device visibility etc.
             }
 
         } catch (error) { // Catch errors from Promise.all or subsequent processing
@@ -755,9 +753,10 @@ window.AppActions = {
         const nameInput = document.getElementById('edit-device-name').value.trim();
         const label = document.getElementById('edit-device-label').value.trim();
         const color = document.getElementById('edit-device-color').value;
+        const icon = document.getElementById('edit-device-icon').value; // Get selected icon
         if (!id) return;
         const name = nameInput || document.getElementById('edit-device-name').placeholder || id;
-        const payload = { name: name, label: label || '❓', color: color };
+        const payload = { name: name, label: label || '❓', color: color, icon: icon };
         const saveButton = document.getElementById('save-device-edit-button');
         if (!saveButton) return;
         saveButton.disabled = true;
@@ -1343,7 +1342,6 @@ window.AppActions = {
 
             // Redirect via logout route to ensure server session is also cleared
             window.location.href = '/logout';
-            // --- END MODIFICATION ---
 
         } catch (error) {
             console.error("Account deletion failed:", error);
@@ -1584,7 +1582,7 @@ async function initializeApp() {
     document.getElementById('add-place-dialog-button')?.addEventListener('click', () => AppUI.handleAddPlaceSubmit());
     document.getElementById('share-button')?.addEventListener('click', () => { AppUI.openDialog('share-location-dialog'); AppUI.copyShareLocationText(); });
     document.getElementById('copy-share-button')?.addEventListener('click', () => AppUI.copyShareLocationText());
-    document.getElementById('refresh-devices-button')?.addEventListener('click', () => AppActions.refreshDevices());
+    // document.getElementById('refresh-devices-button')?.addEventListener('click', () => AppActions.refreshDevices()); // Already attached above with a guard
     document.getElementById('clear-history-button')?.addEventListener('click', () => { AppUI.showConfirmationDialog("Clear History?", "Are you sure you want to clear all your location history?", () => { AppState.clearLocationHistory(); AppUI.renderLocationHistory(); }); });
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
@@ -1662,20 +1660,6 @@ async function initializeApp() {
             newLinkItem.innerHTML = `<div class="geofence-link-info"><div class="geofence-link-name">${geofenceToAdd.name}</div><div class="geofence-link-details">Radius: ${geofenceToAdd.radius}m</div></div><div class="geofence-link-toggles"><label class="geofence-link-toggle-label" title="Notify on Entry"><input type="checkbox" data-notify-type="entry"> Entry</label><label class="geofence-link-toggle-label" title="Notify on Exit"><input type="checkbox" data-notify-type="exit"> Exit</label><span class="material-icons geofence-remove" title="Unlink Geofence" data-geofence-id="${geofenceIdToAdd}" style="margin-left: 8px; cursor: pointer; opacity: 0.6; color: var(--error-color);" tabindex="0" role="button" aria-label="Unlink ${geofenceToAdd.name}">link_off</span></div>`; list.appendChild(newLinkItem); cardElement.querySelector('.save-links-button').style.display = 'inline-flex'; AppUI.renderAddGeofenceDropdown(cardElement, deviceId);
         } else if (saveBtn) { e.stopPropagation(); AppActions.handleSaveDeviceGeofenceLinks(deviceId, cardElement); }
     });
-    const deleteAccountButton = document.getElementById('delete-account-button');
-    if (deleteAccountButton) {
-        const newDelButton = deleteAccountButton.cloneNode(true);
-        newDelButton.addEventListener('click', () => {
-            AppUI.showConfirmationDialog(
-                "Delete Account?",
-                "<strong>This action is permanent...</strong>", // Keep confirmation message
-                () => AppActions.handleDeleteAccount(), // Call action handler
-                () => console.log("Account deletion cancelled.")
-            );
-        });
-        deleteAccountButton.parentNode.replaceChild(newDelButton, deleteAccountButton);
-    }
-
     deviceGeofenceLinksList?.addEventListener('change', (e) => {
         if (e.target.matches('.geofence-link-toggles input[type="checkbox"]')) {
             const cardElement = e.target.closest('.device-geofence-card');
@@ -1685,21 +1669,41 @@ async function initializeApp() {
     const settingsPage = document.getElementById('settings-page');
     settingsPage?.addEventListener('change', (e) => {
         if (e.target.id === 'location-history-toggle') { AppState.locationHistoryEnabled = e.target.checked; AppState.saveLocationHistoryEnabled(); console.log("Location history enabled:", AppState.locationHistoryEnabled); if (!AppState.locationHistoryEnabled) { AppState.clearLocationHistory(); } if (document.getElementById('history-page')?.style.display === 'block') { AppUI.renderLocationHistory(); } }
-        else if (e.target.id === 'show-all-default-toggle') { AppState.isShowingAllDevices = e.target.checked; AppState.saveMapToggles(); if (document.getElementById('index-page').style.display !== 'none' && window.AppUI) { AppUI.updateShowAllButtonState(); AppMap.updateMapView(); } }
-        else if (e.target.id === 'show-history-default-toggle') { AppState.showDeviceHistory = e.target.checked; AppState.saveMapToggles(); if (document.getElementById('index-page').style.display !== 'none' && window.AppUI) { AppUI.updateShowHistoryButtonState(); AppMap.updateHistoryLayersVisibility(); } }
+        else if (e.target.id === 'show-all-default-toggle') { AppState.isShowingAllDevices = e.target.checked; AppState.saveMapToggles(); if (document.getElementById('index-page')?.style.display !== 'none' && window.AppUI) { AppUI.updateShowAllButtonState(); AppMap.updateMapView(); } }
+        else if (e.target.id === 'show-history-default-toggle') { AppState.showDeviceHistory = e.target.checked; AppState.saveMapToggles(); if (document.getElementById('index-page')?.style.display !== 'none' && window.AppUI) { AppUI.updateShowHistoryButtonState(); AppMap.updateHistoryLayersVisibility(); } }
     });
     document.getElementById('enable-notifications-button')?.addEventListener('click', () => AppNotifications.handleNotificationPermission());
     document.getElementById('unsubscribe-button')?.addEventListener('click', () => AppNotifications.unsubscribeUser());
-    // document.getElementById('test-notification-button')?.addEventListener('click', () => AppNotifications.handleTestNotification('test')); // Moved to setupSettingsPage
     const sharedDevicesList = document.getElementById('shared-devices-list');
+
     sharedDevicesList?.addEventListener('click', (e) => {
-        const deviceItem = e.target.closest('.shared-device[data-device-id]');
+        // Find the specific interactive element that was clicked, if any
         const menuButton = e.target.closest('.device-menu[data-device-index]');
-        const visibilityToggle = e.target.closest('.device-visibility-toggle input');
-        if (visibilityToggle) { /* Handled by change listener */ }
-        else if (menuButton) { e.stopPropagation(); const index = parseInt(menuButton.dataset.deviceIndex, 10); AppUI.openDeviceMenu(index, menuButton); }
-        else if (deviceItem && window.AppMap) { AppMap.viewDeviceOnMap(deviceItem.dataset.deviceId); }
+        const visibilityToggle = e.target.closest('.device-visibility-toggle');
+
+        // If the menu button was clicked, handle it and stop processing.
+        if (menuButton) {
+            e.stopPropagation(); // Stop the event from bubbling further.
+            console.log("[DeviceList Click] Menu button clicked.");
+            const index = parseInt(menuButton.dataset.deviceIndex, 10);
+            AppUI.openDeviceMenu(index, menuButton);
+            return;
+        }
+
+        // If the visibility toggle was clicked, do nothing here. The 'change' event will handle the logic.
+        if (visibilityToggle) {
+            console.log("[DeviceList Click] Visibility toggle clicked. Ignoring in this handler.");
+            return;
+        }
+
+        // If it wasn't an interactive element, treat it as a click on the main list item.
+        const deviceItem = e.target.closest('.shared-device[data-device-id]');
+        if (deviceItem && window.AppMap) {
+            console.log(`[DeviceList Click] Main item area clicked for ${deviceItem.dataset.deviceId}. Viewing on map.`);
+            AppMap.viewDeviceOnMap(deviceItem.dataset.deviceId);
+        }
     });
+
     sharedDevicesList?.addEventListener('keypress', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
             const deviceItem = e.target.closest('.shared-device[data-device-id]');
@@ -1710,7 +1714,14 @@ async function initializeApp() {
             else if (deviceItem && window.AppMap) { e.preventDefault(); AppMap.viewDeviceOnMap(deviceItem.dataset.deviceId); }
         }
     });
-    sharedDevicesList?.addEventListener('change', (e) => { if (e.target.matches('.device-visibility-toggle input[data-device-id]')) { AppUI.handleDeviceVisibilityToggle(e.target); } });
+
+    sharedDevicesList?.addEventListener('change', (e) => {
+        if (e.target.matches('.device-visibility-toggle input[data-device-id]')) {
+            // No stopPropagation needed here, it's a change event.
+            AppUI.handleDeviceVisibilityToggle(e.target);
+        }
+    });
+
     const savedPlacesList = document.getElementById('saved-places-list');
     savedPlacesList?.addEventListener('click', (e) => {
         const placeItem = e.target.closest('.shared-device[data-place-index]');
@@ -1746,7 +1757,6 @@ async function initializeApp() {
     document.getElementById('mark-all-read-button')?.addEventListener('click', () => AppUI.handleMarkAllRead());
     document.getElementById('clear-all-history-button')?.addEventListener('click', () => AppUI.handleClearAllHistory());
 
-    // <<< START MODIFIED SECTION >>>
     // Hide the splash screen now that all initialization is complete.
     AppUI.hideSplashScreen();
     const errorOverlay = document.getElementById('full-screen-error-overlay');
@@ -1754,7 +1764,6 @@ async function initializeApp() {
         errorOverlay.style.display = 'none';
     }
     console.log("App initialization sequence complete.");
-    // <<< END MODIFIED SECTION >>>
 }
 
 // --- Main Initialization Trigger ---
