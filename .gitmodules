@@ -1,0 +1,3 @@
+[submodule "FindMyforAndroid"]
+	path = FindMyforAndroid
+	url = https://github.com/ghd182/findmy-for-android.git

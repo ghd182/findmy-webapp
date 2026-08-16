@@ -1,0 +1,33 @@
+# Normalize line endings so the repo stays consistent across Windows/Linux.
+# Without this, editing on Windows silently rewrites whole files to CRLF and
+# every line shows as changed (this happened to app/config.py).
+* text=auto eol=lf
+
+# MUST stay LF: these run inside the Linux container. CRLF here makes the
+# kernel fail the shebang with "bad interpreter: No such file or directory".
+*.sh text eol=lf
+entrypoint.sh text eol=lf
+Dockerfile text eol=lf
+
+# Windows-native scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary — never touch these.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.apk binary
+*.aab binary
+*.jar binary
+*.keystore binary
+*.db binary
+*.sqlite binary
+*.sqlite3 binary
+*.plist binary

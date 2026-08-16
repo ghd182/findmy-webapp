@@ -30,6 +30,15 @@ data/
 apple_credentials.json
 *.pem
 *.key
+
+# --- Find My key material (NEVER commit) ---
+# Accessory plists and .keys files carry the private keys that locate your
+# trackers. Anyone with these can follow your devices. Note *.key above does
+# NOT match *.keys, which is why both are listed.
+*.keys
+*.plist
+*.record
+
 # IMPORTANT: Ignore Firebase config for Android app (contains project keys)
 google-services.json
 app/google-services.json
@@ -50,13 +59,15 @@ build/
 *.egg-info/
 *.egg
 wheels/
-htmlcov/ # Coverage reports
+# Coverage reports
+htmlcov/
 # Android
 *.apk
 *.aab
 *.ap_
 *.dex
-/app/build/ # Android module build directory
+# Android module build directory
+/app/build/
 
 # --- Testing Artifacts ---
 .pytest_cache/
@@ -126,9 +137,12 @@ dmypy.json
 *.yaml
 
 # --- Android Specific ---
-.gradle/ # Project-level Gradle cache
-captures/ # Android Studio captures
-*.hprof # Heap dumps
+# Project-level Gradle cache
+.gradle/
+# Android Studio captures
+captures/
+# Heap dumps
+*.hprof
 # local.properties: Contains SDK path, potentially sensitive keys
 local.properties
 /app/local.properties
