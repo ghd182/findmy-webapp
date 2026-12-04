@@ -169,5 +169,6 @@ local.properties
 codebase.txt
 codebase.py
 codebase_log.log
-codebase_*.txt# Codex hook commands need absolute, machine-specific paths.
+codebase_*.txt
+# Codex hook commands need absolute, machine-specific paths.
 .codex/hooks.json
