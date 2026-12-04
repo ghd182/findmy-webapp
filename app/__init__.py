@@ -139,6 +139,11 @@ def create_app():
             if not inspector.has_table(models.User.__tablename__):
                 log.warning("Database tables not found. Running db.create_all().")
                 db.create_all()
+                # create_all builds the head schema; record that, or the next
+                # `flask db upgrade` re-creates the tables and crashes.
+                from flask_migrate import stamp
+
+                stamp(directory=os.path.join(os.path.dirname(app.root_path), "migrations"))
             else:
                 log.debug("Database tables appear to exist.")
 

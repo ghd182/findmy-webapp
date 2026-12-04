@@ -2,7 +2,7 @@
 
 // <<< START MODIFIED SECTION >>>
 // Change cache name to force re-caching of all assets with the new strategies
-const CACHE_NAME = 'findmy-cache-v23-review-fixes';
+const CACHE_NAME = 'findmy-cache-v24-auth-logout-fix';
 // <<< END MODIFIED SECTION >>>
 
 const urlsToCache = [

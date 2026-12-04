@@ -77,4 +77,6 @@ ENTRYPOINT ["/app/entrypoint.sh"]
 
 # The default command to execute after the entrypoint runs.
 # This will be passed as arguments to entrypoint.sh.
-CMD ["waitress-serve", "--host=0.0.0.0", "--port=5000", "--threads=4", "run:app"]
+# Shell form so PORT and WAITRESS_THREADS are honoured (as in dev); exec keeps
+# waitress as PID 1 so it receives stop signals.
+CMD exec waitress-serve --host=0.0.0.0 --port=${PORT} --threads=${WAITRESS_THREADS} run:app

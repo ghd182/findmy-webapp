@@ -66,10 +66,10 @@ window.AppUI = {
                 title = "Access Denied";
                 message = error.message || "Your session may have expired or you lack permission for this action.";
                 if (context === 'initial_load' && fullScreenErrorOverlay && fullScreenErrorMessage) {
-                    fullScreenErrorMessage.innerHTML = '<h2>' + AppUtils.escapeHtml(title) + '</h2><p>' + AppUtils.escapeHtml(message) + '</p><p>Please try <a href="/logout">logging out</a> and back in.</p><button onclick="window.location.href=\'/logout\'">Logout</button>';
+                    fullScreenErrorMessage.innerHTML = '<h2>' + AppUtils.escapeHtml(title) + '</h2><p>' + AppUtils.escapeHtml(message) + '</p><p>Please try <a href="/auth/logout">logging out</a> and back in.</p><button onclick="window.location.href=\'/logout\'">Logout</button>';
                     fullScreenErrorOverlay.style.display = 'flex';
                 } else {
-                    this.showErrorDialog(title, message + ' You might need to <a href="/logout">log out</a> and log back in.');
+                    this.showErrorDialog(title, message + ' You might need to <a href="/auth/logout">log out</a> and log back in.');
                 }
                 break;
 
@@ -1150,7 +1150,7 @@ window.AppUI = {
             { label: "Settings", icon: "settings", action: () => this.changePage('settings') },
             { label: "Help & Feedback", icon: "help_outline", action: () => this.openDialog('help-dialog') },
             { type: 'divider' },
-            { label: "Logout", icon: "logout", action: () => { window.location.href = '/logout'; } }
+            { label: "Logout", icon: "logout", action: () => { window.location.href = '/auth/logout'; } }
         ];
 
         const content = menu.querySelector('.dialog-content');

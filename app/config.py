@@ -149,7 +149,7 @@ class Config:
         if s.strip()
     ]
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
-    APP_VERSION = "2.4.3-review-fixes"  # Update version
+    APP_VERSION = "2.4.4-auth-logout-fix"  # Update version
     SCHEDULER_API_ENABLED = True
 
     # Cache busting is done by the '?v=APP_VERSION' query string that the

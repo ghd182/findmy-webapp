@@ -21,8 +21,9 @@ env.bak/
 venv.bak/
 
 # --- Python Cache & Compiled Files ---
-__pycache__/
-*.py[cod]
+# **/ so nested caches (app/, migrations/) are excluded too, not only the root.
+**/__pycache__/
+**/*.py[cod]
 *.so
 
 # --- IDE / Editor Specific ---

@@ -70,7 +70,7 @@ async function loadLocalModuleFallback(localPath, checkObject) {
 if (!window.AppActions) { window.AppActions = {}; }
 window.AppActions.forceLogout = function () {
     console.log("Action: Force Logout triggered.");
-    window.location.href = '/logout';
+    window.location.href = '/auth/logout';
 };
 
 // --- AppTheme definition (Moved from index.html) ---
@@ -1341,7 +1341,7 @@ window.AppActions = {
             console.log("Cleared user-specific localStorage items.");
 
             // Redirect via logout route to ensure server session is also cleared
-            window.location.href = '/logout';
+            window.location.href = '/auth/logout';
 
         } catch (error) {
             console.error("Account deletion failed:", error);
