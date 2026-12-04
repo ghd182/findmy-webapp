@@ -1335,10 +1335,22 @@ class UserDataService:
                 .scalars()
                 .all()
             )
+            def _iso_utc(ts):
+                # SQLite ignores DateTime(timezone=True) and hands back a naive
+                # datetime, so isoformat() would emit "2026-08-16T14:00:00" with
+                # no offset. JS parses an offset-less date-time as *local* time,
+                # which shifts every notification by the viewer's UTC offset.
+                # Timestamps are always written as UTC (save_notification_history).
+                if ts is None:
+                    return None
+                if ts.tzinfo is None:
+                    ts = ts.replace(tzinfo=timezone.utc)
+                return ts.astimezone(timezone.utc).isoformat()
+
             history_list = [
                 {
                     "id": entry.id,
-                    "timestamp": entry.timestamp.isoformat(),
+                    "timestamp": _iso_utc(entry.timestamp),
                     "title": entry.title,
                     "body": entry.body,
                     "data": entry.get_data() or {},

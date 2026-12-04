@@ -1,3 +1,9 @@
+---
+name: frontend-theming
+description: Background on Material 3 dynamic theming in this project - the Material Color Utilities seed-colour pipeline in the web app and how the accent colour is mirrored into the native Android theme. Load when changing CSS, theme colours, or the JS theming bridge.
+user-invocable: false
+---
+
 # Knowledge Base: Material 3 Design & Dynamic Theming
 
 ## What is Material 3 and Dynamic Theming?

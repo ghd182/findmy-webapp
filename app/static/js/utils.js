@@ -28,12 +28,14 @@ window.AppUtils = {
         if (typeof unsafe !== 'string') {
             return unsafe; // Return non-strings as is
         }
+        // NOTE: the '&' replacement MUST come first, otherwise the ampersands
+        // introduced by the later replacements would be double-escaped.
         return unsafe
-            .replace(/&/g, "&")
-            .replace(/</g, "<")
-            .replace(/>/g, ">")
-            .replace(/"/g, '"')
-            .replace(/'/g, "'");
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
     },
 
 
@@ -125,9 +127,22 @@ window.AppUtils = {
 
         let date;
         try {
-            // Standardize the ISO string to ensure browsers parse it as UTC consistently.
-            const isoString = (typeof dateOrIso === 'string') ? dateOrIso.replace("Z", "+00:00") : dateOrIso;
-            date = (isoString instanceof Date) ? isoString : new Date(isoString);
+            if (dateOrIso instanceof Date) {
+                date = dateOrIso;
+            } else {
+                // The backend stores timestamps in UTC, but some endpoints emit
+                // them without an offset (SQLite drops tzinfo, so
+                // NotificationHistory.timestamp.isoformat() yields
+                // "2026-08-16T14:00:00"). ECMAScript parses an offset-less
+                // date-time as *local* time, which would shift every such
+                // timestamp by the viewer's UTC offset. Append 'Z' when no
+                // offset is present so it is read as UTC either way.
+                let isoString = String(dateOrIso).trim().replace(' ', 'T');
+                if (!/(?:Z|[+-]\d{2}:?\d{2})$/.test(isoString)) {
+                    isoString += 'Z';
+                }
+                date = new Date(isoString);
+            }
             if (isNaN(date)) throw new Error("Invalid date object");
         } catch (e) {
             console.warn("Could not parse date for combined format:", dateOrIso, e);
@@ -210,7 +225,7 @@ window.AppUtils = {
         const text_color = '#333333';
 
         // Basic SVG escaping
-        const label_safe = displayLabel.replace(/&/g, "&").replace(/</g, "<").replace(/>/g, ">");
+        const label_safe = displayLabel.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
                     <circle cx="${size / 2}" cy="${size / 2}" r="${size / 2}" fill="${sanitizedColor}" />

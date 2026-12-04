@@ -2,7 +2,7 @@
 
 // <<< START MODIFIED SECTION >>>
 // Change cache name to force re-caching of all assets with the new strategies
-const CACHE_NAME = 'findmy-cache-v22-network-first';
+const CACHE_NAME = 'findmy-cache-v23-review-fixes';
 // <<< END MODIFIED SECTION >>>
 
 const urlsToCache = [
@@ -66,8 +66,13 @@ self.addEventListener('install', event => {
                 return Promise.all(cachePromises);
             })
             .then(() => {
-                console.log(`[SW-${CACHE_NAME}] Core assets caching finished. Forcing activation...`);
-                return self.skipWaiting(); // Force the new service worker to activate immediately
+                // NOTE: deliberately no self.skipWaiting() here. The client
+                // (app/static/js/notifications.js) reloads the page on
+                // 'controllerchange', so activating immediately would hard-reload
+                // whatever the user is in the middle of. Instead the new worker
+                // waits, the "Update Available" prompt is shown, and ui.js posts
+                // SKIP_WAITING once the user accepts.
+                console.log(`[SW-${CACHE_NAME}] Core assets caching finished. Waiting for activation.`);
             })
             .catch(error => {
                 console.error(`[SW-${CACHE_NAME}] Installation failed:`, error);
@@ -173,9 +178,22 @@ self.addEventListener('fetch', event => {
                         const responseToCache = networkResponse.clone();
                         caches.open(CACHE_NAME).then(cache => {
                             cache.put(request, responseToCache);
-                        });
+                        }).catch(err => console.warn(`[SW Static] Could not cache ${url.pathname}:`, err));
                     }
                     return networkResponse;
+                }).catch(async error => {
+                    // Offline and the exact (version-stamped) URL was never cached.
+                    // The install-time precache stores the *unversioned* paths, so
+                    // fall back to those rather than letting respondWith reject.
+                    console.warn(`[SW Static] Network failed for ${url.pathname}:`, error);
+                    const staleResponse = await caches.match(request, { ignoreSearch: true });
+                    if (staleResponse) {
+                        console.log(`[SW Static] Serving version-agnostic cache entry for ${url.pathname}`);
+                        return staleResponse;
+                    }
+                    return new Response("Static asset unavailable offline.", {
+                        status: 504, headers: { 'Content-Type': 'text/plain' }
+                    });
                 });
             })
         );
@@ -190,13 +208,26 @@ self.addEventListener('fetch', event => {
                 try {
                     // Try the network first
                     const networkResponse = await fetch(request);
-                    // If successful, update the cache with the new version
-                    const cache = await caches.open(CACHE_NAME);
-                    // For the root '/', we cache it against a request for '/'
-                    // For other pages like /public/shared/xyz, we cache against that specific URL
-                    const requestToCache = (url.pathname === '/') ? new Request('/') : request;
-                    await cache.put(requestToCache, networkResponse.clone());
-                    console.log(`[SW NetworkFirst] Fetched and cached: ${url.pathname}`);
+
+                    // Only a genuine same-origin 2xx page may replace the cached
+                    // shell. Without this guard a 502 from the tunnel, or the
+                    // login page served after the session expires, would be
+                    // stored as '/' and then served on every later offline load.
+                    if (networkResponse && networkResponse.ok && networkResponse.type === 'basic') {
+                        // For the root '/', we cache it against a request for '/'.
+                        // For other pages like /public/shared/xyz, against that URL.
+                        const requestToCache = (url.pathname === '/') ? new Request('/') : request;
+                        const responseToCache = networkResponse.clone();
+                        // Fire-and-forget: a cache write failure (quota, opaque
+                        // response) must never turn a good response into the
+                        // offline fallback below.
+                        caches.open(CACHE_NAME)
+                            .then(cache => cache.put(requestToCache, responseToCache))
+                            .then(() => console.log(`[SW NetworkFirst] Fetched and cached: ${url.pathname}`))
+                            .catch(err => console.warn(`[SW NetworkFirst] Could not cache ${url.pathname}:`, err));
+                    } else {
+                        console.warn(`[SW NetworkFirst] Not caching ${url.pathname} (status ${networkResponse?.status}, type ${networkResponse?.type}).`);
+                    }
                     return networkResponse;
                 } catch (error) {
                     // Network failed, try to serve from cache

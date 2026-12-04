@@ -1,3 +1,9 @@
+---
+name: web-push-notifications
+description: Background on the VAPID web push pipeline - subscriptions, the push service, and how NotificationService sends geofence, low battery and not-seen alerts. Load when changing notification logic or push setup.
+user-invocable: false
+---
+
 # Knowledge Base: Web Push Notifications
 
 ## What are Web Push Notifications?

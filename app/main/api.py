@@ -90,6 +90,22 @@ from app.utils.data_formatting import (
 
 log = logging.getLogger(__name__)
 
+# Material icon names offered by the "Device Type" selector in
+# app/templates/index.html (#edit-device-icon) and mapped to display names by
+# AppUtils.DEVICE_TYPE_MAP in app/static/js/utils.js. Keep the three in sync.
+ALLOWED_DEVICE_ICONS = {
+    "tag",
+    "tag_airtag",
+    "phone_iphone",
+    "tablet_mac",
+    "laptop_mac",
+    "desktop_mac",
+    "headphones",
+    "watch",
+    "devices_other",
+    "deployed_code",
+}
+
 bp = Blueprint("api", __name__)
 
 @bp.app_errorhandler(HTTPException)
@@ -791,7 +807,6 @@ def update_device_display_config(device_id):
         existing_config = devices_config.get(device_id, {})
         payload_to_save = {}
         updated_fields_count = 0
-        allowed_fields = ["name", "label", "color"]
 
         if "name" in data:
             new_name = str(data["name"]).strip() if data["name"] else device_id
@@ -813,6 +828,16 @@ def update_device_display_config(device_id):
                 abort(400, description="Invalid color format.")
             if new_color != existing_config.get("color"):
                 payload_to_save["color"] = new_color
+                updated_fields_count += 1
+        if "icon" in data:
+            # Material icon name hint chosen in the "Device Type" selector
+            # (app/templates/index.html #edit-device-icon). Validated against a
+            # fixed set so an arbitrary string can never reach the template.
+            new_icon = str(data["icon"]).strip() if data["icon"] else "tag"
+            if new_icon not in ALLOWED_DEVICE_ICONS:
+                abort(400, description=f"Invalid device icon: {new_icon}")
+            if new_icon != existing_config.get("icon", "tag"):
+                payload_to_save["icon"] = new_icon
                 updated_fields_count += 1
 
         if updated_fields_count > 0:

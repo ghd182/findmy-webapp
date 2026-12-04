@@ -1,3 +1,9 @@
+---
+name: flask-backend
+description: Background on how this project's Flask backend is organised - the application factory, blueprints and their URL prefixes, request hooks. Load when working on routes, blueprints, or app startup.
+user-invocable: false
+---
+
 # Knowledge Base: Flask Backend
 
 ## What is Flask?

@@ -1,3 +1,9 @@
+---
+name: pwa-service-worker
+description: Background on this project's PWA setup - the manifest, install behaviour, and the hand-written service worker in app/static/sw.js. Load when changing offline caching, sw.js, or the manifest.
+user-invocable: false
+---
+
 # Knowledge Base: Progressive Web App (PWA)
 
 ## What is a PWA?

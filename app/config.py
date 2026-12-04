@@ -149,13 +149,16 @@ class Config:
         if s.strip()
     ]
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
-    APP_VERSION = "2.4.2-geofence-notify-fix"  # Update version
+    APP_VERSION = "2.4.3-review-fixes"  # Update version
     SCHEDULER_API_ENABLED = True
 
-    # <<< START MODIFICATION >>>
-    # Appends a query string like ?v=2.4.1 to static files to force browsers to reload them.
-    SEND_FILE_MAX_AGE_DEFAULT = 0  # Set to 0 to disable browser caching of static files
-    # <<< END MODIFICATION >>>
+    # Cache busting is done by the '?v=APP_VERSION' query string that the
+    # templates append via url_for(..., v=APP_VERSION) -- NOT by this setting.
+    # This only sets Cache-Control: max-age=0 on static responses, forcing a
+    # revalidation round-trip per asset per load. Kept at 0 so a stale proxy
+    # cannot serve an old asset under a new version URL; if that trade-off is
+    # ever revisited, the '?v=' arguments in the templates must stay.
+    SEND_FILE_MAX_AGE_DEFAULT = 0
 
     # --- Native Scanner Configuration ---
     NATIVE_SCAN_INTERVAL_SECONDS = int(

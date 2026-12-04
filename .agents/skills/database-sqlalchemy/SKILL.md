@@ -1,3 +1,9 @@
+---
+name: database-sqlalchemy
+description: Background on the SQLAlchemy models and Flask-Migrate/Alembic setup backing this app. Load when changing app/models.py, writing queries, or touching migrations.
+user-invocable: false
+---
+
 # Knowledge Base: Database with SQLAlchemy & Flask-Migrate
 
 ## What are SQLAlchemy and Flask-Migrate?

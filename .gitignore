@@ -45,7 +45,10 @@ app/google-services.json
 
 # --- IDE / Editor Configuration ---
 .idea/
-.vscode/
+# Ignore personal VS Code settings, but keep the shared MCP server definition so
+# the whole team gets the same Copilot tooling.
+.vscode/*
+!.vscode/mcp.json
 *.iml
 *.project
 *.classpath
@@ -70,6 +73,8 @@ htmlcov/
 /app/build/
 
 # --- Testing Artifacts ---
+# TestingConfig.DATA_DIRECTORY (app/config.py) - created whenever pytest runs.
+test_data/
 .pytest_cache/
 .coverage
 *.cover
@@ -135,6 +140,16 @@ dmypy.json
 # docker-compose.yml # Keep committed
 # portainer_docker-compose.yml # Keep committed
 *.yaml
+# ...but the Gemini Code Assist review config is not a docker-compose variant.
+!.gemini/config.yaml
+
+# --- AI assistant configuration ---
+# Shared and committed: .claude/ (settings, hooks, skills, agents), .mcp.json,
+# .gemini/, .github/copilot-instructions.md, .github/instructions|prompts/,
+# .vscode/mcp.json, AGENTS.md, CLAUDE.md, GEMINI.md.
+# Personal overrides stay local:
+.claude/settings.local.json
+.gemini/settings.local.json
 
 # --- Android Specific ---
 # Project-level Gradle cache
@@ -154,4 +169,5 @@ local.properties
 codebase.txt
 codebase.py
 codebase_log.log
-codebase_*.txt
+codebase_*.txt# Codex hook commands need absolute, machine-specific paths.
+.codex/hooks.json

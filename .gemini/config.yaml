@@ -1,0 +1,34 @@
+# Gemini Code Assist - pull request review configuration.
+# Applies when the Gemini Code Assist GitHub app is installed on this repository.
+# Docs: https://developers.google.com/gemini-code-assist/docs/customize-gemini-behavior-github
+
+have_fun: false
+
+code_review:
+  disable: false
+  # Only surface findings that matter. This repo handles Apple credentials and
+  # tracker key material, so the signal worth paying for is correctness and
+  # security - not nits about a codebase that has never had a formatter.
+  comment_severity_threshold: MEDIUM
+  max_review_comments: 15
+  pull_request_opened:
+    help: false
+    summary: true
+    code_review: true
+
+ignore_patterns:
+  # Generated flat dump of the entire Android source tree. Reviewing it produces
+  # duplicate findings for every real Kotlin file.
+  - "FindMyforAndroid/codebase_android.txt"
+  - "codebase.py"
+  - "**/codebase_*.txt"
+  # Vendored third-party frontend libraries.
+  - "app/static/libs/**"
+  - "app/static/styles/**"
+  - "app/static/fonts/**"
+  - "app/static/img/**"
+  - "app/static/icons/**"
+  # Alembic-generated scaffolding.
+  - "migrations/versions/*.py.bak"
+  - "**/*.pyc"
+  - ".venv/**"

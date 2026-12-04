@@ -1,0 +1,31 @@
+description = "Bump APP_VERSION and the service worker CACHE_NAME together"
+
+prompt = """
+Bump this project's paired cache-busting versions.
+
+`APP_VERSION` in `app/config.py` is appended as `?v=` to every static URL.
+`CACHE_NAME` in `app/static/sw.js` is the service worker's cache key. Bumping
+only the first does nothing for users who already have the service worker
+installed: it keeps serving the old cache under the old key, and the change
+looks like it never shipped.
+
+Steps:
+
+1. Show the current pair:
+   `python .claude/skills/bump-version/scripts/bump_version.py --check`
+
+2. The requested version is: {{args}}
+   If that is empty, derive a `MAJOR.MINOR.PATCH-slug` version from what changed
+   in this session (the convention in this repo is e.g. `2.4.2-geofence-notify-fix`),
+   and ask me to confirm before applying it.
+
+3. Apply both:
+   `python .claude/skills/bump-version/scripts/bump_version.py <version>`
+
+4. Show me `git diff app/config.py app/static/sw.js` and confirm both lines
+   changed. Do not commit unless I ask.
+
+If a new file was added to `app/static/js/`, also check that `urlsToCache` in
+`sw.js` includes it and that `app/templates/index.html` loads it in the correct
+position - the frontend has no bundler and script order is load-bearing.
+"""

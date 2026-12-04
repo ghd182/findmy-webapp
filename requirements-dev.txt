@@ -1,0 +1,18 @@
+# Development-only dependencies. Not installed in the Docker image.
+#   python -m pip install -r requirements-dev.txt
+#
+# tests/test_android_api.py has always imported pytest, but pytest was never
+# listed anywhere, so a fresh clone could not run the test suite at all.
+
+-r requirements.txt
+
+# Test runner
+pytest>=8.0
+# Coverage is optional but cheap: python -m pytest --cov=app
+pytest-cov>=5.0
+
+# Linter. The PostToolUse hook in .claude/hooks/post_edit_checks.py picks this up
+# automatically when it is installed, and runs error-only rules (F, E9).
+# Style rules are deliberately not enforced: the codebase predates any formatter
+# and a mass reformat would bury real changes in diff noise.
+ruff>=0.6
