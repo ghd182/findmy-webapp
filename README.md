@@ -16,7 +16,7 @@ A self-hosted, multi-user system combining a **Flask web application** and a **n
 This project provides a self-hosted system to locate Apple devices associated with multiple user accounts. It consists of:
 
 1.  **Flask Web Application:** A central web interface for managing accounts, devices, viewing locations on an interactive map ([OpenStreetMap](https://www.openstreetmap.org/) & [Leaflet.js](https://leafletjs.com/)), configuring geofences, receiving alerts, and sharing device locations. Acts as the backend for the Android app.
-2.  **Native Android Scanner App:** A companion app designed to perform **background Bluetooth LE scanning**, detect nearby owned devices (using locally derived keys) more frequently than server fetches, and report status back to the web backend via a secure API token.
+2.  **Native Android Scanner App:** A companion app designed to perform **background Bluetooth LE scanning**, detect nearby owned devices more frequently than server fetches, and report status back to the web backend via a secure API token.
 
 ### Key Features
 
@@ -25,13 +25,14 @@ This project provides a self-hosted system to locate Apple devices associated wi
 - **Interactive Map (Web)**: Displays device locations with dynamic icons, popups, history trails, geofences.
 - **Geofencing (Web)**: Create zones and receive entry/exit notifications.
 - **Web Push Notifications**: Backend alerts for geofence events, low battery, and configurable "device not seen" events (delivered via web push).
-- **Native Android Background Scanner**: Companion app performs periodic background BLE scanning for nearby device detection (using `WorkManager`). **(Scanning/Matching logic is currently under development).**
+- **Native Android Background Scanner**: Companion app performs periodic background BLE scanning for nearby device detection using `WorkManager`.
+- **Adaptive Scan Strategy (Android)**: The scanner uses a stateful, adaptive key-matching window to significantly reduce computational load and battery usage during scans. The scan window widens automatically if a device hasn't been seen recently.
 - **Scanner Authentication:** Android app securely authenticates with the backend API using user credentials to obtain a Bearer token, stored securely using `EncryptedSharedPreferences`.
 - **Local Detection Reporting:** Android app reports locally detected devices (timestamp, battery status) to the backend API (`/api/scanner/report`), updating the `last_seen_local` field for devices.
 - **Configurable Alerts (Web)**: Enable/disable low battery and "not seen" notifications per device. Set custom low battery thresholds per device.
 - **Device Sharing (Web)**: Generate secure, time-limited (or indefinite), revocable public links for sharing device locations.
 - **Local Share Geofences (Web)**: Viewers of shared links can define their own temporary geofences and receive browser notifications.
-- **Integrated UI**: Android app embeds the web PWA (`WebViewFragment`), presenting a unified interface with a dedicated native scanner tab (`ScannerFragment`).
+- **Integrated UI**: Android app embeds the web PWA (`WebViewFragment`), presenting a unified interface with a dedicated native scanner tab (`ScannerFragment`) that uses the same user-defined names and icons as the web app for a cohesive experience.
 - **Conditional Web Scanner**: The web app's built-in (less reliable) Web Bluetooth scanner tab is automatically hidden when accessed from within the Android app wrapper.
 - **Material 3 Design & Dynamic Theming**: Responsive UI with light/dark modes. The WebApp uses JavaScript for dynamic theming based on a user-selected accent color. The native Android app now also dynamically adopts this user-selected color for its Material 3 components, ensuring a consistent theme experience across both parts of the application when used together.
 - **PWA Support**: Web app is installable as a Progressive Web App.
@@ -127,7 +128,7 @@ This project provides a self-hosted system to locate Apple devices associated wi
 6.  **View Devices (Web/Android):** Use the "Devices" tab. Edit, Share, Manage Geofences. Note the "Last Seen Nearby" time updated by the Android scanner.
 7.  **Manage Geofences (Web/Android):** Use the "Geofences" tab. Create global areas, link devices.
 8.  **View Alerts (Web/Android):** Use the "Alerts" tab for notification history.
-9.  **Use Scanner (Android):** Navigate to the "Scanner" tab. Toggle the "Background Scanning" switch to enable/disable the `WorkManager` task. *(Note: Actual scan results display is under development).*
+9.  **Use Scanner (Android):** Navigate to the "Scanner" tab. Toggle the "Background Scanning" switch to enable/disable the `WorkManager` task. The list updates in near real-time during a scan.
 10. **Web Scanner (Browser Only):** If accessing the web app directly in a compatible browser (not the Android app), the "Scanner" tab allows for foreground Web Bluetooth scanning. This tab is hidden inside the Android app.
 11. **Settings (Web/Android):** Manage theme (accent color selection in WebApp will apply to Android native UI on next app start/recreate), map defaults, notification permissions (Web Push via browser), import/export, manage shares, delete account.
 12. **Sharing (Web/Android):** Create/manage share links from the device menu.
@@ -144,7 +145,7 @@ This project provides a self-hosted system to locate Apple devices associated wi
 ### Device Management & Android Scanner
 | Device Options | Share Creation (Multi-Device) | Android Scanner Tab |
 |:-------------:|:-----------------------------:|:-------------------:|
-| <img src="app/static/img/screenshot_device.png" alt="Device Options" width="200" style="border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);"/> | <img src="app/static/img/screenshot_share.png" alt="Device Sharing" width="200" style="border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);"/> | <img src="app/static/img/screenshot_scanner_android.png" alt="Android Scanner Tab Placeholder" width="200" style="border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);"/> |
+| <img src="app/static/img/screenshot_device.png" alt="Device Options" width="200" style="border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);"/> | <img src="app/static/img/screenshot_share.png" alt="Device Sharing" width="200" style="border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);"/> | <img src="app/static/img/screenshot_scanner_android.png" alt="Android Scanner Tab showing populated device list" width="200" style="border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);"/> |
 
 
 ---
@@ -179,20 +180,20 @@ This project provides a self-hosted system to locate Apple devices associated wi
     </li>
     <li><b>Android Scanner: No devices appear even when nearby:</b>
         <ul>
-             <li><b>Cause:</b> Background scanning switch off, permissions missing, Bluetooth off, WorkManager task failing silently, key generation/matching logic not yet fully implemented in `BleScanWorker`/`KeyManager`, no device files uploaded for the linked user on the backend.</li>
-             <li><b>Solution:</b> Verify account linked & switch enabled. Check all permissions. Ensure Bluetooth is ON. Check Android Studio Logcat for errors from `BleScanWorker`, `KeyManager`, or `WorkManager`. Check backend that `.keys` or `.plist` files are uploaded for the correct user. Wait for full implementation of scanning/matching logic.</li>
+             <li><b>Cause:</b> Background scanning switch off, permissions missing, Bluetooth off, WorkManager task failing silently, no device files uploaded for the linked user on the backend.</li>
+             <li><b>Solution:</b> Verify account linked & switch enabled. Check all permissions. Ensure Bluetooth is ON. Check Android Studio Logcat for errors from `BleScanWorker` or `KeyManager`. Check backend that `.keys` or `.plist` files are uploaded for the correct user. If a device has been out of range for a long time, the adaptive scan window may need time to widen to find it again.</li>
+        </ul>
+    </li>
+     <li><b>Android Scanner: App crashes on launch after reinstalling or clearing data.</b>
+        <ul>
+             <li><b>Cause:</b> This is typically due to an incompatibility between the Android Keystore's master key (which may be wiped on reinstall) and the `EncryptedSharedPreferences` file that persists in app data backups.</li>
+             <li><b>Solution:</b> The app now has a self-healing mechanism. On the first launch after this crash, it will attempt to delete the old, incompatible preferences file and create a new one. This should resolve the crash automatically.</li>
         </ul>
     </li>
     <li><b>Android App Build Error: `google-services.json is missing`</b>
          <ul>
             <li><b>Cause:</b> You haven't added the configuration file from Firebase.</li>
             <li><b>Solution:</b> Follow the Firebase Setup steps under "Installation & Setup" -> "Android Application" to download `google-services.json` and place it in the `app/` directory of the Android project, then rebuild.</li>
-        </ul>
-    </li>
-     <li><b>Android App Build Error: Other Resource/Compile Errors</b>
-         <ul>
-            <li><b>Cause:</b> Missing drawables, incorrect layout references, Kotlin syntax errors, missing dependencies (sync Gradle).</li>
-            <li><b>Solution:</b> Check the specific error message in Android Studio's build output. Ensure all referenced drawables exist, XML layouts are correct, Kotlin code has necessary imports, and Gradle dependencies are synced. Clean/Rebuild the project (`Build` -> `Clean Project`, `Build` -> `Rebuild Project`).</li>
         </ul>
     </li>
     <li><b>Notifications Not Working (Web Push - Browser):</b> Check browser permissions, VAPID setup (`VAPID_SEED`, `VAPID_CLAIMS_EMAIL`), subscription status (Settings), check notification toggles/cooldowns.</li>
@@ -210,24 +211,26 @@ This project provides a self-hosted system to locate Apple devices associated wi
         </ul>
     </li>
     <li><b>No Devices Showing (Web App):</b> Check credentials, file uploads, wait for fetch interval, trigger manual refresh (`Devices` ➔ `Update Status`), check server logs (`findmyapp` and `anisette`).</li>
-    <li><b>Web Push Notifications Not Working:</b> Check browser permission, VAPID setup (`VAPID_SEED`, `VAPID_CLAIMS_EMAIL`), subscription status (Settings), check per-device notification toggles (Edit Device), check geofence link notification toggles, low battery threshold (global and per-device), cooldown period, "not seen" threshold.</li>
-    <li><b>"Not Seen" Alerts Triggering Unexpectedly:</b> Check the "Not Seen Threshold" (global in config, per-device in Edit Device). Ensure background fetches are running successfully (check logs). Temporary network issues or Apple service delays can affect location reporting frequency.</li>
-    <li><b>Shared Link Geofences/Notifications Not Working:</b> These are *local* to the browser viewing the link. The share page tab must remain open for checks and notifications to occur. They do not use the backend push system.</li>
-    <li><b>Cannot Change Fetch Interval Per User:</b> This is currently not supported due to the global background task architecture. The fetch interval is set globally in the `docker-compose.yml` or `.env`.</li>
-    <li><b>Map Issues:</b> Clear cache, check internet, check browser console (F12).</li>
-    <li><b>Docker Permissions:</b> Ensure host `./data` directory (specified in `docker-compose.yml` volumes) is writable by the container user (often UID/GID 1000). Use `sudo chown -R 1000:1000 ./data` on the host or Docker volumes if issues persist. This directory holds the SQLite database and cache files.</li>
-    <li><b>VAPID Seed Failure:</b> If logs mention "scalar... outside the valid range", use a <i>different</i> random string for `VAPID_SEED` and restart.</li>
-    <li><b>Updating:</b> Pull latest code (`git pull`), rebuild images (`docker compose build`), redeploy (`docker compose up -d` or Portainer "Update the stack" with "Re-pull image"). The Docker entrypoint should handle DB migrations (`stamp head`).</li>
-    <li><b>Data Storage:</b> Core user/device/config data is stored in an SQLite database file (`app.db`) within the persistent `data/` directory. API tokens are stored hashed in the DB. Android stores its API token securely using `EncryptedSharedPreferences`. Device key files (`.plist`, `.keys`) and temporary cache (`cache.json`) reside in user subdirectories within `data/`. Ensure the `data/` directory is backed up.</li>
     <li><b>Database Migrations (Non-Docker):</b> If running locally without Docker and updating, you might need to apply database migrations using `flask db upgrade` after pulling new code and installing requirements. Docker users: The `Dockerfile` now uses `flask db stamp head` on startup to align the DB schema record with the latest migration code, which is generally safe if the tables already exist correctly.</li>
 </ul>
 </details>
 
 ---
 
+## Contributing with AI assistants
+
+This repo ships shared configuration for Claude Code, GitHub Copilot, and
+Gemini/Antigravity — instruction files, safety hooks that block edits to
+credentials and tracker key material, and helpers for the two error-prone
+recurring tasks (the paired cache-busting version bump, and SQLite-safe Alembic
+migrations). See **[AI_TOOLING.md](AI_TOOLING.md)** for what is configured and
+how to enable it.
+
+---
+
 ## Future Improvements / Roadmap
 
-See [TODO.md](TODO.md) for a detailed list. Key areas include full native scanner implementation (BLE scanning, key matching, UI results display), robust FCM handling, performance tuning, and UI polishing.
+See [TODO.md](TODO.md) for a detailed list. Key areas include robust FCM handling, performance tuning, and further UI polishing.
 
 ---
 
@@ -258,6 +261,6 @@ Please refer to the respective repositories for detailed license information.
 
 ## Contributing / Contact
 
-Contributions are welcome! For questions, feedback, or support, please open an [Issue Repository](https://github.com/ghd182/findmy-webapp/issues) or submit a [Pull Request](https://github.com/ghd182/findmy-webapp/pulls). Consider adding tests and following existing code style.
+Contributions are welcome! For questions, feedback, or support, please open an [Issue Repository](https://github.com/ghd182/findmy-webapp/issues) or submit a [Pull Request](https://github.com/ghd182/findmy-webapp/pulls).
 
 > **Disclaimer:** This project relies on unofficial methods to interact with Apple's services. These methods may change or break without notice. Using your Apple ID credentials in third-party applications carries inherent security risks. This project is intended for personal, educational purposes and is not affiliated with or endorsed by Apple Inc. Use responsibly and at your own risk. Respect privacy laws.

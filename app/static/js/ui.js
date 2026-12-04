@@ -248,14 +248,6 @@ window.AppUI = {
         }
     },
 
-    hideSplashScreen: function () {
-        const splashScreen = document.getElementById('splash-screen');
-        if (splashScreen) {
-            splashScreen.classList.add('hidden');
-            console.log("[UI] Splash screen hidden.");
-        }
-    },
-
     // --- NEW: Function to show update prompt ---
     showUpdateAvailablePrompt: function (sourceWorker) {
         console.log("[UI] Showing update available prompt.");
@@ -1337,11 +1329,12 @@ window.AppUI = {
             const timestampISO = el.dataset.timestamp;
             if (!timestampISO) return;
             try {
-                const date = new Date(timestampISO);
-                if (isNaN(date)) { if (el.textContent !== 'Invalid Time') el.textContent = 'Invalid Time'; return; };
-                const newCombinedText = AppUtils.formatTimestampCombined(date);
-                if (el.innerHTML !== newCombinedText) {
-                    el.innerHTML = newCombinedText;
+                // Pass the raw string, not a pre-built Date: formatTimestampCombined
+                // is what normalizes offset-less (UTC) timestamps, and that
+                // normalization is lost if the string is parsed here first.
+                const newCombinedText = AppUtils.formatTimestampCombined(timestampISO);
+                if (el.textContent !== newCombinedText) {
+                    el.textContent = newCombinedText;
                 }
             } catch (e) {
                 console.warn("Error parsing timestamp for relative update:", timestampISO, e);

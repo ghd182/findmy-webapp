@@ -40,6 +40,21 @@ def get_scanner_config():
 
     try:
         raw_device_files = uds.get_raw_device_data(user_id)
+        # Same payload as dev's get_scanner_configuration_data (commit d1aa049):
+        # only files with a DB device row, plus the display fields the Android
+        # app (ScannerRepository.DeviceFileInfo) shows.
+        devices_config = uds.load_devices_config(user_id) or {}
+        raw_device_files = [
+            {
+                **f,
+                "name": devices_config[f["device_id"]].get("name", f["device_id"]),
+                "label": devices_config[f["device_id"]].get("label", "❓"),
+                "color": devices_config[f["device_id"]].get("color"),
+                "icon": devices_config[f["device_id"]].get("icon", "tag"),
+            }
+            for f in raw_device_files
+            if f["device_id"] in devices_config
+        ]
         config_data = {
             "scan_interval_seconds": scan_interval_seconds,
             "device_files": raw_device_files,

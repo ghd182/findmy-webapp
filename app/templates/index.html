@@ -94,11 +94,6 @@
 </head>
 
 <body class="app-loading"> <!-- Start with loading class -->
-    <!-- Splash Screen for initial loading -->
-    <div id="splash-screen">
-        <img src="{{ url_for('static', filename='icons/icon.svg') }}" alt="Loading Logo" id="splash-icon">
-    </div>
-
     <!-- Full Screen Error Overlay -->
     <div id="full-screen-error-overlay"
         style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: var(--m3-sys-color-background, #FFFFFF); color: var(--m3-sys-color-on-background, #000000); z-index: 10000; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; box-sizing: border-box;">

@@ -1757,12 +1757,6 @@ async function initializeApp() {
     document.getElementById('mark-all-read-button')?.addEventListener('click', () => AppUI.handleMarkAllRead());
     document.getElementById('clear-all-history-button')?.addEventListener('click', () => AppUI.handleClearAllHistory());
 
-    // Hide the splash screen now that all initialization is complete.
-    AppUI.hideSplashScreen();
-    const errorOverlay = document.getElementById('full-screen-error-overlay');
-    if (errorOverlay) {
-        errorOverlay.style.display = 'none';
-    }
     console.log("App initialization sequence complete.");
 }
 

@@ -15,7 +15,9 @@ from pathlib import Path
 @pytest.fixture
 def app_fixture():
     """Create and configure a new app instance for each test."""
-    app = create_app(config_name='testing')
+    # create_app() takes no arguments; the config class is chosen from FLASK_ENV
+    # at import time. tests/conftest.py sets FLASK_ENV=testing before app import.
+    app = create_app()
     app.config.update({
         "TESTING": True,
         "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
@@ -309,4 +311,35 @@ class TestAndroidApiEndpoints:
             assert original_device.android_battery_level is None
             assert original_device.android_device_status is None
 
-```
+
+def test_scanner_config_includes_display_fields(client, app_fixture, monkeypatch):
+    """The Android scanner shows name/label/color/icon from /config (dev commit d1aa049)."""
+    with app_fixture.app_context():
+        token = ApiToken(user_username="testuser", description="test")
+        token.set_token("plain-test-token")
+        db.session.add(token)
+        db.session.commit()
+
+    uds = MagicMock()
+    uds.get_raw_device_data.return_value = [
+        {"device_id": "AUTO", "type": "keys", "content_b64": "eA=="},
+        {"device_id": "NODB", "type": "plist", "content_b64": "eA=="},
+    ]
+    uds.load_devices_config.return_value = {
+        "AUTO": {"name": "Auto", "label": "🚗", "color": "#ff0000", "icon": "tag_airtag"}
+    }
+    monkeypatch.setattr("app.public_api.routes.UserDataService", lambda *a, **k: uds)
+
+    resp = client.get(
+        "/api/public/scanner/config",
+        headers={"Authorization": "Bearer plain-test-token"},
+    )
+    assert resp.status_code == 200, resp.get_data(as_text=True)
+    files = {f["device_id"]: f for f in resp.get_json()["device_files"]}
+    assert files["AUTO"]["name"] == "Auto"
+    assert files["AUTO"]["label"] == "🚗"
+    assert files["AUTO"]["color"] == "#ff0000"
+    assert files["AUTO"]["icon"] == "tag_airtag"
+    assert files["AUTO"]["content_b64"] == "eA=="
+    # As in dev: a key file with no DB device row is not sent to the scanner.
+    assert "NODB" not in files
